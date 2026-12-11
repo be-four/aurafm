@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android") version "1.9.24"
 }
 
+val flatSrcDir = layout.buildDirectory.dir("flat_src").get().asFile
 val flatResDir = layout.buildDirectory.dir("flat_res").get().asFile
 val flatAssetsDir = layout.buildDirectory.dir("flat_assets").get().asFile
 
@@ -14,7 +15,14 @@ fun writeFlatRes(relPath: String, content: String) {
     target.writeText(content, Charsets.UTF_8)
 }
 
-fun stageFlatAssetsAndResources() {
+fun stageFlatSources() {
+    val ktDest = File(flatSrcDir, "com/aurafm/radio/MainActivity.kt")
+    ktDest.parentFile.mkdirs()
+    val ktFile = file("MainActivity.kt")
+    if (ktFile.exists()) {
+        ktFile.copyTo(ktDest, overwrite = true)
+    }
+
     flatAssetsDir.mkdirs()
     val htmlFile = file("index.html")
     if (htmlFile.exists()) {
@@ -84,7 +92,7 @@ fun stageFlatAssetsAndResources() {
 </adaptive-icon>""")
 }
 
-stageFlatAssetsAndResources()
+stageFlatSources()
 
 android {
     namespace = "com.aurafm.radio"
@@ -101,8 +109,7 @@ android {
     sourceSets {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
-            java.setSrcDirs(listOf("."))
-            java.include("MainActivity.kt")
+            java.setSrcDirs(listOf(flatSrcDir))
             res.setSrcDirs(listOf(flatResDir))
             assets.setSrcDirs(listOf(flatAssetsDir))
         }
