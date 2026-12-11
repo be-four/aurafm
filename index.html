@@ -1,0 +1,2785 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AURA — Artist Radio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    html, body {
+      background-color: #08080a;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    @keyframes vinylSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .vinyl-spinning {
+      animation: vinylSpin 16s linear infinite;
+    }
+    .vinyl-paused {
+      animation: vinylSpin 16s linear infinite;
+      animation-play-state: paused;
+    }
+    @keyframes eqBarBounce {
+      0%, 100% { transform: scaleY(0.32); }
+      50% { transform: scaleY(1); }
+    }
+    .eq-bar-1 { animation: eqBarBounce 0.75s ease-in-out infinite; transform-origin: bottom; }
+    .eq-bar-2 { animation: eqBarBounce 0.55s ease-in-out 0.15s infinite; transform-origin: bottom; }
+    .eq-bar-3 { animation: eqBarBounce 0.9s ease-in-out 0.3s infinite; transform-origin: bottom; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.96); opacity: 0.65; }
+      75% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .buffering-ring {
+      animation: pulseRing 1.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s infinite;
+    }
+
+    .tonearm {
+      transform-origin: 18px 18px;
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Platter strobe rim dots */
+    .strobe-rim {
+      background-image: repeating-conic-gradient(
+        from 0deg,
+        rgba(255, 255, 255, 0.22) 0deg 1.5deg,
+        transparent 1.5deg 6deg
+      );
+      -webkit-mask: radial-gradient(circle, transparent 67%, black 68%, black 70.5%, transparent 71.5%);
+      mask: radial-gradient(circle, transparent 67%, black 68%, black 70.5%, transparent 71.5%);
+    }
+
+    input[type="range"].studio-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].studio-range::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    input[type="range"].studio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #f4f4f5;
+      margin-top: -5px;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].studio-range:hover::-webkit-slider-thumb {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].eq-fader {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      width: 24px;
+      height: 112px;
+      background: transparent;
+      cursor: ns-resize;
+      accent-color: #f4f4f5;
+    }
+
+    /* Listening Room (Zen) Mode */
+    body.zen-mode #top-header,
+    body.zen-mode #artist-sidebar,
+    body.zen-mode #eq-rack,
+    body.zen-mode #chat-rack,
+    body.zen-mode #deck-top-pills,
+    body.zen-mode #moments-drawer {
+      display: none !important;
+    }
+    body.zen-mode #studio-grid {
+      max-width: 560px !important;
+      grid-template-columns: 1fr !important;
+    }
+    body.zen-mode #player-card {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+    body.zen-mode #zen-exit-bar {
+      display: flex !important;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 999px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .vinyl-spinning, .eq-bar-1, .eq-bar-2, .eq-bar-3, .buffering-ring { animation: none !important; }
+      .tonearm { transition: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#08080a] text-zinc-100 antialiased selection:bg-white/20 selection:text-white">
+
+  <div id="ambient-backdrop" class="pointer-events-none fixed inset-0 transition-all duration-1000"
+    style="background: radial-gradient(circle at 55% 18%, rgba(249,115,22,0.14) 0%, rgba(14,13,16,0.95) 55%, #08080a 100%);">
+  </div>
+
+  <!-- Floating Exit Bar for Listening Room (Zen) Mode -->
+  <div id="zen-exit-bar" class="hidden fixed top-5 right-5 z-50 items-center gap-2">
+    <span id="zen-listener-badge" class="px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-mono text-zinc-300 backdrop-blur-md">14 listening</span>
+    <button id="btn-exit-zen" title="Exit Listening Room (Esc)"
+      class="px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.14] text-xs font-medium text-white backdrop-blur-md flex items-center gap-1.5 transition">
+      <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i>
+      <span>Exit Room</span>
+    </button>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header id="top-header" class="sticky top-0 z-30 w-full border-b border-white/[0.06] bg-[#08080a]/80 backdrop-blur-xl">
+    <div class="max-w-[1440px] mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <button id="btn-toggle-gallery" title="Artist Gallery (G)" aria-label="Toggle Artist Gallery"
+          class="w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] flex items-center justify-center text-zinc-200 hover:text-white transition active:scale-95">
+          <i data-lucide="disc-3" class="w-4 h-4"></i>
+        </button>
+        <div class="flex items-baseline gap-2">
+          <span class="text-sm font-semibold tracking-[0.18em] text-white">AURA</span>
+          <span class="hidden sm:inline text-[11px] font-mono text-zinc-500">FM</span>
+        </div>
+        <span id="session-atmosphere-badge" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06] text-[10px] font-mono text-zinc-400">
+          Evening Session
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-toggle-chat" title="Global Listener Chat (C)"
+          class="relative h-9 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center gap-2 text-xs font-medium text-zinc-300 hover:text-white transition active:scale-95">
+          <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Chat</span>
+          <span id="chat-unread-dot" class="hidden w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        </button>
+        <button id="btn-toggle-eq" title="Audio Engine & Equalizer (E)"
+          class="h-9 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center gap-2 text-xs font-medium text-zinc-300 hover:text-white transition active:scale-95">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Equalizer</span>
+        </button>
+        <button id="btn-zen-mode" title="Listening Room Mode (Z)"
+          class="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white transition active:scale-95">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btn-sleep-timer" title="Sleep timer (Off / 15m / 30m / 60m)"
+          class="h-9 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center justify-center gap-1.5 text-zinc-400 hover:text-white transition active:scale-95">
+          <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+          <span id="sleep-timer-label" class="hidden text-[11px] font-mono tabular-nums text-amber-300"></span>
+        </button>
+        <button id="btn-wake-lock" title="Keep screen awake"
+          class="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white transition active:scale-95">
+          <i data-lucide="sun" class="w-3.5 h-3.5"></i>
+        </button>
+        <button id="btn-refresh-stations" title="Sync stations from Cloudflare R2"
+          class="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white transition active:scale-95">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Responsive Studio Shell -->
+  <div class="relative z-10 max-w-[1440px] mx-auto flex min-h-[calc(100vh-3.5rem)]">
+
+    <div id="gallery-backdrop" class="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm hidden lg:hidden transition-opacity"></div>
+
+    <!-- Artist Gallery Sidebar -->
+    <aside id="artist-sidebar"
+      class="fixed lg:sticky top-14 left-0 z-40 lg:z-20 h-[calc(100vh-3.5rem)] w-[290px] sm:w-[310px] shrink-0 bg-[#0c0c0f]/95 lg:bg-[#0c0c0f]/75 backdrop-blur-2xl border-r border-white/[0.07] flex flex-col transition-all duration-300 -translate-x-full lg:translate-x-0">
+      <div class="p-4 border-b border-white/[0.06] space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-300">Artist Gallery</span>
+            <span id="gallery-count" class="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-mono text-zinc-400">0</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span id="r2-sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500" title="R2 Sync Status"></span>
+            <span id="r2-sync-label" class="text-[10px] font-mono text-zinc-500">Local</span>
+            <button id="btn-close-gallery-mobile" class="lg:hidden ml-1 p-1 text-zinc-400 hover:text-white">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="gallery-search" type="text" placeholder="Filter artists or FM..."
+              class="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/[0.07] text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-white/25 transition" />
+          </div>
+          <button id="btn-spin-random" title="Surprise Spin"
+            class="h-9 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.08] flex items-center justify-center text-zinc-300 hover:text-white transition active:scale-95">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- Crate-Digging Mood Filters -->
+        <div id="mood-filter-row" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+      </div>
+
+      <div id="artist-gallery-list" class="flex-1 overflow-y-auto thin-scroll p-2.5 space-y-1.5"></div>
+    </aside>
+
+    <!-- Studio Stage: Turntable + Equalizer Rack -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
+      <div id="studio-grid" class="w-full max-w-[1080px] grid grid-cols-1 gap-6 items-start justify-items-center">
+
+        <!-- Vinyl Turntable Deck -->
+        <section id="player-card"
+          class="w-full max-w-[440px] lg:max-w-[480px] rounded-[26px] bg-[#111114]/90 border border-white/[0.08] backdrop-blur-2xl p-5 sm:p-7 shadow-[0_24px_70px_rgba(0,0,0,0.65)] select-none transition-all duration-300">
+          <div id="deck-top-pills" class="flex items-center justify-between gap-2 mb-5">
+            <div class="flex items-center gap-1.5">
+              <span id="deck-freq-pill" class="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-[11px] font-mono tracking-wider text-zinc-300">
+                98.4 FM
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="listener-presence" class="px-2 py-1 rounded-lg bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-zinc-400 tabular-nums">
+                14 listening
+              </span>
+              <div class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.07] text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-300 flex items-center gap-1.5">
+                <span id="deck-status-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+                <span id="deck-status-text">Ready</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Turntable Platter, Strobe Rim, Radial Beat Ring & Progressive Tonearm -->
+          <div class="relative flex items-center justify-center my-1">
+            <canvas id="radial-wave-canvas" class="pointer-events-none absolute w-64 h-64 sm:w-72 sm:h-72"></canvas>
+            <div class="relative my-8 w-48 h-48 sm:w-56 sm:h-56 rounded-full p-2.5 bg-gradient-to-b from-white/[0.09] to-white/[0.02] border border-white/[0.09] shadow-[0_20px_55px_rgba(0,0,0,0.85)]">
+              <div id="platter-strobe" class="pointer-events-none absolute inset-0 rounded-full strobe-rim vinyl-paused"></div>
+              <div id="vinyl-buffering-ring" class="hidden pointer-events-none absolute -inset-1 rounded-full border-2 border-amber-400/50 buffering-ring"></div>
+              <div id="vinyl-disc" class="relative w-full h-full rounded-full overflow-hidden bg-zinc-950 vinyl-paused"
+                style="background-image: repeating-radial-gradient(circle at center, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 2px, transparent 5px);">
+                <img id="deck-art" src="" alt="" crossorigin="anonymous" onerror="this.style.opacity='0'" onload="this.style.opacity='1'; sampleCoverArtColors(this);"
+                  class="w-full h-full object-cover transition-opacity duration-500" />
+                <div class="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-black/50"
+                  style="background: radial-gradient(circle, transparent 36%, rgba(0,0,0,0.28) 68%, rgba(0,0,0,0.65) 100%);"></div>
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#09090b] border-[2.5px] border-zinc-400/70 shadow-inner flex items-center justify-center">
+                  <div class="w-2 h-2 rounded-full bg-zinc-300/80"></div>
+                </div>
+              </div>
+            </div>
+
+            <svg id="vinyl-tonearm" class="hidden sm:block pointer-events-none absolute -top-2 right-4 sm:right-6 w-20 h-36 tonearm drop-shadow-[0_8px_12px_rgba(0,0,0,0.8)]" style="transform: rotate(-28deg);" viewBox="0 0 80 140" fill="none">
+              <circle cx="18" cy="18" r="11" fill="#18181b" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+              <circle cx="18" cy="18" r="4" fill="#a1a1aa"/>
+              <path d="M18 22 L28 96 L42 118" stroke="#d4d4d8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="37" y="114" width="10" height="16" rx="2" transform="rotate(-24 42 122)" fill="#27272a" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+            </svg>
+          </div>
+
+          <div class="text-center mt-4 mb-4">
+            <p id="deck-era" class="text-[11px] font-mono uppercase tracking-[0.22em] text-zinc-400 mb-1">2011 — PRESENT</p>
+            <h1 id="deck-artist-name" class="font-serif text-4xl sm:text-[44px] leading-none tracking-tight text-white">Arijit Singh</h1>
+            <p id="deck-subtitle" class="mt-2 text-xs text-zinc-400 truncate px-2">50 Super Hit Songs • 3+ Hours Non-Stop Radio</p>
+          </div>
+
+          <!-- Meter Mode Toggle (Spectrum / Analog VU) -->
+          <div class="flex items-center justify-between px-1 mb-1.5">
+            <div class="flex items-center gap-1 bg-white/[0.04] border border-white/[0.06] rounded-lg p-0.5">
+              <button id="btn-mode-spectrum" class="px-2 py-0.5 rounded-md text-[10px] font-mono bg-white/15 text-white transition">Spectrum</button>
+              <button id="btn-mode-vu" class="px-2 py-0.5 rounded-md text-[10px] font-mono text-zinc-400 hover:text-zinc-200 transition">VU Meter</button>
+            </div>
+            <button id="btn-save-moment" title="Bookmark this Golden Moment"
+              class="px-2 py-0.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-[10px] font-mono text-zinc-300 hover:text-amber-300 flex items-center gap-1 transition">
+              <i data-lucide="bookmark" class="w-3 h-3"></i>
+              <span>Save Moment</span>
+            </button>
+          </div>
+
+          <!-- Live Spectrum / Analog VU / Scrubber Canvas -->
+          <div class="relative rounded-2xl bg-black/50 border border-white/[0.06] px-3 py-2.5 mb-2">
+            <div id="scrub-tooltip" class="hidden pointer-events-none absolute -top-8 -translate-x-1/2 px-2 py-0.5 rounded-md bg-zinc-900/95 border border-white/20 text-[10px] font-mono text-white shadow-lg tabular-nums whitespace-nowrap z-20">
+              00:00:00
+            </div>
+            <canvas id="waveform-canvas" class="w-full h-16 sm:h-20 block cursor-pointer touch-none" title="Click or drag to seek"></canvas>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400 tabular-nums px-1 mb-4">
+            <span id="time-current">00:00:00</span>
+            <span id="time-duration">03:12:00</span>
+          </div>
+
+          <!-- Saved Golden Moments Strip -->
+          <div id="moments-drawer" class="hidden mb-4">
+            <div id="moments-list" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+          </div>
+
+          <!-- Transport Controls -->
+          <div class="flex items-center justify-between gap-2 px-1 mb-5">
+            <button id="btn-share" title="Share Station or Story Card"
+              class="w-11 h-11 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] flex items-center justify-center text-zinc-300 hover:text-white transition active:scale-95">
+              <i data-lucide="share" class="w-4 h-4"></i>
+            </button>
+
+            <button id="btn-rewind-15" title="Rewind 15s (Left Arrow)"
+              class="px-3.5 h-11 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-mono text-zinc-200 hover:text-white transition active:scale-95">
+              -15s
+            </button>
+
+            <div class="relative flex items-center justify-center">
+              <span id="play-buffering-halo" class="hidden pointer-events-none absolute inset-0 rounded-full border-2 border-white/60 buffering-ring"></span>
+              <button id="btn-play-pause" aria-label="Play or Pause" title="Play / Pause (Space)"
+                class="relative w-16 h-16 rounded-full text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition"
+                style="background-color: #f97316; box-shadow: 0 10px 28px rgba(249,115,22,0.35);">
+                <i id="play-pause-icon" data-lucide="play" class="w-7 h-7 fill-current ml-0.5"></i>
+              </button>
+            </div>
+
+            <button id="btn-forward-15" title="Forward 15s (Right Arrow)"
+              class="px-3.5 h-11 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-mono text-zinc-200 hover:text-white transition active:scale-95">
+              +15s
+            </button>
+
+            <button id="btn-next-station" title="Next Artist (N)"
+              class="w-11 h-11 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] flex items-center justify-center text-zinc-300 hover:text-white transition active:scale-95">
+              <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Volume Row -->
+          <div class="flex items-center gap-3 px-1">
+            <button id="btn-mute" title="Mute / Unmute (M)" class="text-zinc-400 hover:text-white transition">
+              <i id="volume-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+            <input id="volume-slider" type="range" min="0" max="1" step="0.01" value="0.9" class="flex-1 studio-range" />
+            <span id="volume-pct" class="text-[11px] font-mono text-zinc-400 w-9 text-right tabular-nums">90%</span>
+          </div>
+        </section>
+
+        <!-- Pro Audio Engine & Equalizer Rack -->
+        <section id="eq-rack"
+          class="hidden w-full max-w-[540px] rounded-[26px] bg-[#111114]/92 border border-white/[0.08] backdrop-blur-2xl p-5 sm:p-6 shadow-[0_24px_70px_rgba(0,0,0,0.65)] space-y-5">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+            <div>
+              <h2 class="text-sm font-semibold text-white tracking-tight">Audio Engine & Equalizer</h2>
+              <p id="dsp-engine-status" class="text-[11px] font-mono text-zinc-400 mt-0.5">10-Band Parametric + Room Acoustics</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-dsp-power"
+                class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-mono uppercase tracking-wider transition">
+                DSP On
+              </button>
+              <button id="btn-eq-reset" title="Reset all audio settings to flat"
+                class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-white transition">
+                Reset
+              </button>
+              <button id="btn-close-eq" title="Close Equalizer"
+                class="w-8 h-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Presets -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Studio Presets</span>
+              <span id="eq-active-preset" class="text-[11px] font-mono text-zinc-300">Flat</span>
+            </div>
+            <div id="eq-presets-row" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Listening Room Acoustics (ConvolverNode) -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Listening Room Acoustics</span>
+              <span id="room-active-label" class="text-[11px] font-mono text-zinc-300">Studio</span>
+            </div>
+            <div id="room-acoustics-row" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+          </div>
+
+          <!-- Frequency Response Curve + 10-Band Graphic EQ -->
+          <div class="rounded-2xl bg-black/45 border border-white/[0.06] p-3.5 space-y-3">
+            <canvas id="eq-curve-canvas" class="w-full h-16 block rounded-lg"></canvas>
+            <div id="eq-bands-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2 pt-1"></div>
+          </div>
+
+          <!-- Tone & Analog Drive -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-400">Sub-Bass</span>
+                <span id="val-subbass" class="font-mono text-zinc-200">0 dB</span>
+              </div>
+              <input id="ctrl-subbass" type="range" min="0" max="12" step="0.5" value="0" class="w-full studio-range" />
+            </div>
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-400">Air / Treble</span>
+                <span id="val-air" class="font-mono text-zinc-200">0 dB</span>
+              </div>
+              <input id="ctrl-air" type="range" min="-6" max="10" step="0.5" value="0" class="w-full studio-range" />
+            </div>
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-400">Analog Warmth</span>
+                <span id="val-warmth" class="font-mono text-zinc-200">0%</span>
+              </div>
+              <input id="ctrl-warmth" type="range" min="0" max="100" step="5" value="0" class="w-full studio-range" />
+            </div>
+          </div>
+
+          <!-- Spatial, Dynamics & Playback Controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-400">L / R Balance</span>
+                <span id="val-pan" class="font-mono text-zinc-200">Center</span>
+              </div>
+              <input id="ctrl-pan" type="range" min="-1" max="1" step="0.05" value="0" class="w-full studio-range" />
+            </div>
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-400">Stereo Width</span>
+                <span id="val-width" class="font-mono text-zinc-200">100%</span>
+              </div>
+              <input id="ctrl-width" type="range" min="0" max="180" step="10" value="100" class="w-full studio-range" />
+            </div>
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 space-y-1.5">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-zinc-400">Speed</span>
+                <span id="val-speed" class="font-mono text-zinc-200">1.00x</span>
+              </div>
+              <input id="ctrl-speed" type="range" min="0.75" max="1.5" step="0.05" value="1" class="w-full studio-range" />
+            </div>
+            <div class="rounded-xl bg-white/[0.03] border border-white/[0.06] p-3 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-zinc-400">Compressor</span>
+                <div class="flex gap-1" id="comp-mode-group">
+                  <button data-comp="off" class="px-2 py-0.5 rounded bg-white/15 text-white font-mono text-[10px]">Off</button>
+                  <button data-comp="gentle" class="px-2 py-0.5 rounded bg-white/[0.05] text-zinc-400 font-mono text-[10px]">Gentle</button>
+                  <button data-comp="broadcast" class="px-2 py-0.5 rounded bg-white/[0.05] text-zinc-400 font-mono text-[10px]">Radio</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-zinc-400">Crossfade</span>
+                <select id="ctrl-crossfade" class="bg-zinc-900 border border-white/10 rounded-lg px-2 py-0.5 text-[11px] font-mono text-zinc-200 focus:outline-none">
+                  <option value="0">0s (Cut)</option>
+                  <option value="1200" selected>1.2s</option>
+                  <option value="2500">2.5s</option>
+                  <option value="4000">4.0s</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="ctrl-needle-drop" type="checkbox" checked class="rounded bg-zinc-900 border-white/20 accent-white" />
+              <span>Needle Drop</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="ctrl-vinyl-texture" type="checkbox" class="rounded bg-zinc-900 border-white/20 accent-white" />
+              <span>Vinyl Texture</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="ctrl-mono" type="checkbox" class="rounded bg-zinc-900 border-white/20 accent-white" />
+              <span>Mono</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="ctrl-preserve-pitch" type="checkbox" checked class="rounded bg-zinc-900 border-white/20 accent-white" />
+              <span>Preserve Pitch</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Global Listener Chat Rack -->
+        <section id="chat-rack"
+          class="hidden w-full max-w-[540px] rounded-[26px] bg-[#111114]/92 border border-white/[0.08] backdrop-blur-2xl p-5 sm:p-6 shadow-[0_24px_70px_rgba(0,0,0,0.65)] flex flex-col">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-white tracking-tight">Global Lounge</h2>
+                <span id="chat-presence-badge" class="px-2 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-mono text-zinc-300">10 listening</span>
+              </div>
+              <p id="chat-conn-status" class="text-[11px] font-mono text-zinc-400 mt-0.5">Temporary live chat • No account needed</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-rename-chat" title="Change display name"
+                class="hidden px-2.5 py-1 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-mono text-zinc-300 hover:text-white transition">
+                <span id="chat-active-user">@listener</span>
+              </button>
+              <button id="btn-close-chat" title="Close Chat"
+                class="w-8 h-8 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] flex items-center justify-center text-zinc-400 hover:text-white transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Username Setup Gate -->
+          <form id="chat-name-gate" class="my-4 p-4 rounded-2xl bg-black/40 border border-white/[0.07] space-y-3">
+            <p class="text-xs text-zinc-300">Choose a display name to start chatting with everyone listening right now.</p>
+            <div class="flex items-center gap-2">
+              <input id="chat-username-input" type="text" maxlength="24" placeholder="Your name (e.g. MidnightVinyl)"
+                class="flex-1 h-10 px-3 rounded-xl bg-white/[0.05] border border-white/[0.1] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30" />
+              <button type="submit"
+                class="h-10 px-4 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-semibold transition shrink-0">
+                Join Chat
+              </button>
+            </div>
+          </form>
+
+          <!-- Messages Feed -->
+          <div id="chat-messages" class="h-[340px] sm:h-[400px] overflow-y-auto thin-scroll py-3 space-y-2.5 pr-1">
+            <p class="text-xs text-zinc-500 text-center py-12">Say hello to start the room.</p>
+          </div>
+
+          <!-- Composer -->
+          <form id="chat-composer" class="hidden pt-3 border-t border-white/[0.07] flex items-center gap-2">
+            <input id="chat-msg-input" type="text" maxlength="280" placeholder="Message everyone listening..."
+              class="flex-1 h-10 px-3.5 rounded-xl bg-white/[0.05] border border-white/[0.09] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/30" />
+            <button type="submit"
+              class="h-10 px-4 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition shrink-0">
+              <span>Send</span>
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            </button>
+          </form>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Share Song & Screenshot Modal -->
+  <div id="share-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="w-full max-w-sm rounded-3xl bg-[#121216] border border-white/10 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">Share Song</h3>
+        <button id="btn-close-share" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <div class="rounded-2xl bg-black/40 border border-white/[0.07] p-3 flex items-center gap-3">
+        <img id="share-preview-img" src="" alt="" class="w-12 h-12 rounded-xl object-cover bg-zinc-800 shrink-0" />
+        <div class="min-w-0">
+          <p id="share-preview-title" class="text-xs font-semibold text-white truncate">Arijit Singh</p>
+          <p id="share-preview-meta" class="text-[11px] font-mono text-zinc-400 mt-0.5">98.4 FM • 00:00:00</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 rounded-xl bg-black/50 border border-white/[0.08] px-3 py-2">
+        <input id="share-url-input" type="text" readonly value=""
+          class="flex-1 bg-transparent text-[11px] font-mono text-zinc-300 focus:outline-none truncate" />
+        <button id="btn-copy-share-url" title="Copy Link"
+          class="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] text-[10px] font-medium text-white shrink-0 transition">
+          Copy
+        </button>
+      </div>
+      <div class="grid grid-cols-1 gap-2.5">
+        <button id="btn-share-link"
+          class="w-full h-11 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+          <span>Share Link with Screenshot</span>
+        </button>
+        <button id="btn-share-story-card"
+          class="w-full h-11 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white flex items-center justify-center gap-2 transition">
+          <i data-lucide="image" class="w-4 h-4"></i>
+          <span>9:16 Vinyl Story Card</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed top-16 right-5 z-50 opacity-0 translate-y-[-8px] transition-all duration-200">
+    <div class="px-4 py-2.5 rounded-xl bg-zinc-900/95 border border-white/15 text-xs font-medium text-white shadow-2xl backdrop-blur-md">
+      <span id="toast-msg">Copied</span>
+    </div>
+  </div>
+
+  <audio id="radio-audio" preload="metadata" crossorigin="anonymous"></audio>
+
+  <script>
+    const R2_MANIFEST_URL = 'https://pub-116db932d3614b1c8a7766e1c594bdab.r2.dev/stations.json';
+    const BACKEND_API_URL = 'https://aura-fm-backend1.vercel.app';
+    const STATE_KEY = 'aurafm_player_state_v1';
+    const DSP_KEY = 'aurafm_dsp_v1';
+    const MOMENTS_KEY = 'aurafm_moments_v1';
+
+    const DEFAULT_STATIONS = [
+      {
+        id: 'arijit-singh',
+        name: 'Arijit Singh',
+        freq: '98.4',
+        era: '2011 — PRESENT',
+        subtitle: '50 Super Hit Songs • 3+ Hours Non-Stop Radio',
+        moods: ['Late Night', 'Acoustic', 'Soulful'],
+        defaultDuration: 11520,
+        imageUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRsLBAjAoneRsZrk-GWaGEwuYuD3y3RJ2hDSodfWA-y9qwydBK8zkXtCztC&s=10',
+        audioUrl: 'https://pub-116db932d3614b1c8a7766e1c594bdab.r2.dev/Arijit%20singh/Best%20of%20Arijit%20Singh%20-%20Full%20Album%20_%2050%20Super%20Hit%20Songs%20_%203%2B%20Hours%20Non-Stop%20%5BkXHiIxx2atA%5D.mp3',
+        accentColor: '#f97316'
+      },
+      {
+        id: 'kk',
+        name: 'KK',
+        freq: '104.2',
+        era: '1996 — 2022',
+        subtitle: 'Evergreen Hits of KK • Remembering the Golden Voice',
+        moods: ['90s Gold', 'Rainy Evening', 'Evergreen'],
+        defaultDuration: 7200,
+        imageUrl: 'https://i.scdn.co/image/ab6761610000e5ebb09a31f853166e721d4d46b2',
+        audioUrl: 'https://pub-116db932d3614b1c8a7766e1c594bdab.r2.dev/Kk/Evergreen%20Hits%20of%20KK%20(Audio%20Jukebox)%20Remembering%20the%20Golden%20Voice%20T%20Series%20-%20Bhushan%20Kumar.mp3',
+        accentColor: '#ec4899'
+      }
+    ];
+
+    const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    const EQ_LABELS = ['32', '64', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+    const EQ_PRESETS = {
+      'Flat':          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      'Warm Vinyl':    [4, 3, 2, 1, 0, -1, 0, 1, -1, -2],
+      'Bass Boost':    [7, 6, 4, 2, 0, 0, 0, 1, 1, 1],
+      'Vocal Clarity': [-3, -2, 0, 1, 3, 4, 4, 3, 1, 0],
+      'Late Night':    [3, 2, 1, 0, -1, -1, 0, 1, 2, 1],
+      'Acoustic':      [2, 2, 1, 0, 1, 2, 3, 3, 2, 1],
+      'Club':          [6, 5, 3, 0, -1, 1, 3, 4, 4, 3],
+      'Lo-Fi Radio':   [-6, -4, 0, 3, 4, 3, 1, -2, -5, -8]
+    };
+
+    const ROOM_PROFILES = {
+      studio: { label: 'Studio', wet: 0, seconds: 0.2, decay: 2 },
+      living: { label: 'Living Room', wet: 0.18, seconds: 0.65, decay: 3.2 },
+      lounge: { label: 'Vinyl Lounge', wet: 0.26, seconds: 1.1, decay: 2.6 },
+      hall:   { label: 'Concert Hall', wet: 0.34, seconds: 2.2, decay: 2.1 }
+    };
+
+    const DEFAULT_DSP = {
+      enabled: true,
+      preset: 'Flat',
+      room: 'studio',
+      bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      subBass: 0,
+      air: 0,
+      warmth: 0,
+      pan: 0,
+      width: 100,
+      compressor: 'off',
+      speed: 1,
+      preservePitch: true,
+      mono: false,
+      crossfadeMs: 1200,
+      needleDrop: true,
+      vinylTexture: false
+    };
+
+    if ('audioSession' in navigator) {
+      try { navigator.audioSession.type = 'playback'; } catch (e) {}
+    }
+
+    let stations = [...DEFAULT_STATIONS];
+    let currentStationIndex = 0;
+    let isPlaying = false;
+    let isBuffering = false;
+    let masterVolume = 0.9;
+    let isMuted = false;
+    let savedPositions = {};
+    let savedMoments = {};
+    let activeMoodFilter = 'All';
+    let meterMode = 'spectrum'; // 'spectrum' | 'vu'
+    let pendingSeekTarget = null;
+    let crossfadeRaf = null;
+    let playbackRequestId = 0;
+    let hasExplicitUrlSeek = false;
+    let userInteractedWithStation = false;
+    let galleryOpenDesktop = true;
+    let eqOpen = false;
+    let zenMode = false;
+    let dsp = { ...DEFAULT_DSP, bands: [...DEFAULT_DSP.bands] };
+
+    const deckA = document.getElementById('radio-audio');
+    const activeAudio = deckA;
+
+    // --- Web Audio DSP Engine + ConvolverNode + Vinyl Texture ---
+    let audioCtx = null;
+    let dspUnavailable = false;
+    let analyserNode = null;
+    let analyserL = null;
+    let analyserR = null;
+    let fftData = null;
+    let timeDataL = null;
+    let timeDataR = null;
+    let dspNodes = null;
+    let vinylNoiseNode = null;
+    let vinylNoiseGain = null;
+
+    function makeWarmthCurve(amount) {
+      const k = amount * 0.45;
+      const n = 44100;
+      const curve = new Float32Array(n);
+      if (amount <= 0) {
+        for (let i = 0; i < n; i++) curve[i] = (i * 2) / n - 1;
+        return curve;
+      }
+      const deg = Math.PI / 180;
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+      }
+      return curve;
+    }
+
+    function createImpulseResponse(ctx, seconds, decay) {
+      const rate = ctx.sampleRate;
+      const length = Math.max(1, Math.floor(rate * seconds));
+      const impulse = ctx.createBuffer(2, length, rate);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = impulse.getChannelData(ch);
+        for (let i = 0; i < length; i++) {
+          const env = Math.pow(1 - i / length, decay);
+          data[i] = (Math.random() * 2 - 1) * env * 0.55;
+        }
+      }
+      return impulse;
+    }
+
+    function playNeedleDropSound() {
+      if (!dsp.needleDrop || !audioCtx || dspUnavailable) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(115, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+
+        // Soft stylus brush click
+        const len = Math.floor(audioCtx.sampleRate * 0.08);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1800;
+        const ng = audioCtx.createGain();
+        ng.gain.value = 0.05;
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(audioCtx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function setupVinylTextureLoop(ctx) {
+      try {
+        const len = ctx.sampleRate * 3;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const base = (Math.random() * 2 - 1) * 0.04;
+          const pop = Math.random() < 0.0012 ? (Math.random() * 2 - 1) * 0.35 : 0;
+          data[i] = base + pop;
+        }
+        vinylNoiseNode = ctx.createBufferSource();
+        vinylNoiseNode.buffer = buf;
+        vinylNoiseNode.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 2100;
+        filter.Q.value = 0.8;
+
+        vinylNoiseGain = ctx.createGain();
+        vinylNoiseGain.gain.value = 0;
+
+        vinylNoiseNode.connect(filter);
+        filter.connect(vinylNoiseGain);
+        vinylNoiseGain.connect(ctx.destination);
+        vinylNoiseNode.start();
+      } catch (e) {}
+    }
+
+    function updateVinylTextureGain() {
+      if (!vinylNoiseGain || !audioCtx) return;
+      const shouldPlay = dsp.enabled && dsp.vinylTexture && isPlaying && !isMuted;
+      vinylNoiseGain.gain.setTargetAtTime(shouldPlay ? 0.045 * masterVolume : 0, audioCtx.currentTime, 0.15);
+    }
+
+    function initAudioDSP() {
+      if (dspNodes || dspUnavailable) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) { dspUnavailable = true; return; }
+      try {
+        audioCtx = new Ctx();
+        const srcA = audioCtx.createMediaElementSource(deckA);
+        const inputMix = audioCtx.createGain();
+        srcA.connect(inputMix);
+
+        const eqFilters = EQ_FREQS.map((freq, idx) => {
+          const f = audioCtx.createBiquadFilter();
+          f.type = idx === 0 ? 'lowshelf' : (idx === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking');
+          f.frequency.value = freq;
+          f.Q.value = 1.4;
+          f.gain.value = 0;
+          return f;
+        });
+
+        const subShelf = audioCtx.createBiquadFilter();
+        subShelf.type = 'lowshelf';
+        subShelf.frequency.value = 80;
+
+        const airShelf = audioCtx.createBiquadFilter();
+        airShelf.type = 'highshelf';
+        airShelf.frequency.value = 12000;
+
+        const shaper = audioCtx.createWaveShaper();
+        shaper.oversample = '2x';
+        shaper.curve = makeWarmthCurve(0);
+
+        const compressor = audioCtx.createDynamicsCompressor();
+        const panner = audioCtx.createStereoPanner();
+
+        // Mid/Side Stereo Width Matrix
+        const splitter = audioCtx.createChannelSplitter(2);
+        const merger = audioCtx.createChannelMerger(2);
+        const midL = audioCtx.createGain();
+        const midR = audioCtx.createGain();
+        const sideL = audioCtx.createGain();
+        const sideR = audioCtx.createGain();
+
+        // ConvolverNode Room Acoustics (Dry + Wet parallel bus)
+        const dryGain = audioCtx.createGain();
+        const wetGain = audioCtx.createGain();
+        const convolver = audioCtx.createConvolver();
+        const roomSum = audioCtx.createGain();
+
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 1024;
+        analyserNode.smoothingTimeConstant = 0.32;
+        analyserNode.minDecibels = -88;
+        analyserNode.maxDecibels = -20;
+        fftData = new Uint8Array(analyserNode.frequencyBinCount);
+
+        const meterSplitter = audioCtx.createChannelSplitter(2);
+        analyserL = audioCtx.createAnalyser();
+        analyserR = audioCtx.createAnalyser();
+        analyserL.fftSize = 256;
+        analyserR.fftSize = 256;
+        timeDataL = new Uint8Array(analyserL.fftSize);
+        timeDataR = new Uint8Array(analyserR.fftSize);
+
+        let chain = inputMix;
+        eqFilters.forEach(f => { chain.connect(f); chain = f; });
+        chain.connect(subShelf);
+        subShelf.connect(airShelf);
+        airShelf.connect(shaper);
+        shaper.connect(compressor);
+        compressor.connect(panner);
+
+        panner.connect(splitter);
+        splitter.connect(midL, 0);
+        splitter.connect(midR, 1);
+        splitter.connect(sideL, 0);
+        splitter.connect(sideR, 1);
+
+        midL.connect(merger, 0, 0);
+        midR.connect(merger, 0, 1);
+        sideL.connect(merger, 0, 1);
+        sideR.connect(merger, 0, 0);
+
+        merger.connect(dryGain);
+        merger.connect(convolver);
+        convolver.connect(wetGain);
+        dryGain.connect(roomSum);
+        wetGain.connect(roomSum);
+
+        roomSum.connect(analyserNode);
+        roomSum.connect(meterSplitter);
+        meterSplitter.connect(analyserL, 0);
+        meterSplitter.connect(analyserR, 1);
+        analyserNode.connect(audioCtx.destination);
+
+        setupVinylTextureLoop(audioCtx);
+        dspNodes = { eqFilters, subShelf, airShelf, shaper, compressor, panner, midL, midR, sideL, sideR, dryGain, wetGain, convolver };
+        applyRoomAcoustics();
+        applyDSPSettings();
+      } catch (e) {
+        dspUnavailable = true;
+        document.getElementById('dsp-engine-status').textContent = 'Direct Stream Mode';
+      }
+    }
+
+    function applyRoomAcoustics() {
+      if (!dspNodes || !audioCtx) return;
+      const profile = ROOM_PROFILES[dsp.room] || ROOM_PROFILES.studio;
+      if (!dsp.enabled || dsp.room === 'studio') {
+        dspNodes.dryGain.gain.value = 1;
+        dspNodes.wetGain.gain.value = 0;
+      } else {
+        dspNodes.convolver.buffer = createImpulseResponse(audioCtx, profile.seconds, profile.decay);
+        dspNodes.dryGain.gain.value = 1 - profile.wet * 0.35;
+        dspNodes.wetGain.gain.value = profile.wet;
+      }
+    }
+
+    function applyDSPSettings() {
+      deckA.playbackRate = dsp.speed;
+      deckA.preservesPitch = dsp.preservePitch;
+
+      if (!dspNodes) return;
+      const active = dsp.enabled;
+
+      dspNodes.eqFilters.forEach((f, i) => { f.gain.value = active ? (dsp.bands[i] || 0) : 0; });
+      dspNodes.subShelf.gain.value = active ? dsp.subBass : 0;
+      dspNodes.airShelf.gain.value = active ? dsp.air : 0;
+      dspNodes.shaper.curve = makeWarmthCurve(active ? dsp.warmth : 0);
+      dspNodes.panner.pan.value = active ? dsp.pan : 0;
+
+      if (!active) {
+        dspNodes.midL.gain.value = 1; dspNodes.midR.gain.value = 1;
+        dspNodes.sideL.gain.value = 0; dspNodes.sideR.gain.value = 0;
+      } else if (dsp.mono) {
+        dspNodes.midL.gain.value = 0.5; dspNodes.midR.gain.value = 0.5;
+        dspNodes.sideL.gain.value = 0.5; dspNodes.sideR.gain.value = 0.5;
+      } else {
+        const w = dsp.width / 100;
+        const same = 0.5 + 0.5 * w;
+        const cross = 0.5 - 0.5 * w;
+        dspNodes.midL.gain.value = same; dspNodes.midR.gain.value = same;
+        dspNodes.sideL.gain.value = cross; dspNodes.sideR.gain.value = cross;
+      }
+
+      const comp = dspNodes.compressor;
+      if (!active || dsp.compressor === 'off') {
+        comp.threshold.value = 0; comp.ratio.value = 1;
+      } else if (dsp.compressor === 'gentle') {
+        comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
+      } else {
+        comp.threshold.value = -26; comp.knee.value = 18; comp.ratio.value = 7; comp.attack.value = 0.004; comp.release.value = 0.18;
+      }
+      applyRoomAcoustics();
+      updateVinylTextureGain();
+      drawEQCurve();
+    }
+
+    function loadDSPState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DSP_KEY) || '{}');
+        if (raw && typeof raw === 'object') {
+          dsp = {
+            ...DEFAULT_DSP,
+            ...raw,
+            bands: Array.isArray(raw.bands) && raw.bands.length === 10 ? raw.bands : [...DEFAULT_DSP.bands]
+          };
+        }
+      } catch (e) {}
+    }
+
+    function saveDSPState() {
+      try { localStorage.setItem(DSP_KEY, JSON.stringify(dsp)); } catch (e) {}
+    }
+
+    // --- State & Moments Persistence ---
+    function loadSavedState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+        if (typeof raw.volume === 'number' && isFinite(raw.volume)) masterVolume = Math.min(1, Math.max(0, raw.volume));
+        if (raw.positions && typeof raw.positions === 'object') savedPositions = raw.positions;
+        return raw;
+      } catch (e) { return {}; }
+    }
+
+    function persistState() {
+      try {
+        const st = stations[currentStationIndex];
+        if (st && isFinite(activeAudio.currentTime) && activeAudio.currentTime > 0) {
+          savedPositions[st.id] = Math.floor(activeAudio.currentTime);
+        }
+        localStorage.setItem(STATE_KEY, JSON.stringify({
+          stationId: st ? st.id : null,
+          volume: masterVolume,
+          positions: savedPositions
+        }));
+      } catch (e) {}
+    }
+
+    function loadMoments() {
+      try { savedMoments = JSON.parse(localStorage.getItem(MOMENTS_KEY) || '{}') || {}; } catch (e) { savedMoments = {}; }
+    }
+    function saveMoments() {
+      try { localStorage.setItem(MOMENTS_KEY, JSON.stringify(savedMoments)); } catch (e) {}
+    }
+
+    function renderMoments() {
+      const st = stations[currentStationIndex];
+      const drawer = document.getElementById('moments-drawer');
+      const list = document.getElementById('moments-list');
+      if (!st) { drawer.classList.add('hidden'); return; }
+      const items = savedMoments[st.id] || [];
+      if (items.length === 0) { drawer.classList.add('hidden'); list.innerHTML = ''; return; }
+      drawer.classList.remove('hidden');
+      list.innerHTML = items.map((sec, idx) => `
+        <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] shrink-0">
+          <button onclick="jumpToMoment(${sec})" class="text-[10px] font-mono text-amber-300 hover:text-white tabular-nums">
+            ★ ${formatHMS(sec)}
+          </button>
+          <button onclick="deleteMoment(${idx})" title="Remove bookmark" class="text-zinc-500 hover:text-rose-400 ml-0.5">
+            <i data-lucide="x" class="w-2.5 h-2.5"></i>
+          </button>
+        </div>`).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function jumpToMoment(sec) {
+      if (isFinite(activeAudio.duration) && activeAudio.duration > 0) {
+        activeAudio.currentTime = Math.min(activeAudio.duration, Math.max(0, sec));
+        if (!isPlaying) startPlayback();
+      } else {
+        pendingSeekTarget = sec;
+        startPlayback();
+      }
+    }
+
+    function deleteMoment(idx) {
+      const st = stations[currentStationIndex];
+      if (!st || !savedMoments[st.id]) return;
+      savedMoments[st.id].splice(idx, 1);
+      saveMoments();
+      renderMoments();
+    }
+
+    document.getElementById('btn-save-moment').addEventListener('click', () => {
+      const st = stations[currentStationIndex];
+      if (!st) return;
+      const sec = Math.floor(activeAudio.currentTime || 0);
+      if (!savedMoments[st.id]) savedMoments[st.id] = [];
+      if (!savedMoments[st.id].includes(sec)) {
+        savedMoments[st.id].push(sec);
+        savedMoments[st.id].sort((a, b) => a - b);
+        saveMoments();
+        renderMoments();
+        showToast(`Saved moment at ${formatHMS(sec)}`);
+      } else {
+        showToast(`Moment ${formatHMS(sec)} already saved`);
+      }
+    });
+
+    // --- Helpers ---
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+      clearTimeout(window.__t);
+      window.__t = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-[-8px]'), 2400);
+    }
+
+    function formatHMS(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00:00';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || '#f97316').replace('#', '');
+      const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+      return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+    }
+
+    // --- Automatic Cover-Art Color Sampling ---
+    function sampleCoverArtColors(imgEl) {
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+      const fallback = st.accentColor || '#f97316';
+      try {
+        const c = document.createElement('canvas');
+        c.width = 24; c.height = 24;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(imgEl, 0, 0, 24, 24);
+        const data = ctx.getImageData(0, 0, 24, 24).data;
+        let r = 0, g = 0, b = 0, count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+          if (lum > 32 && lum < 220) {
+            r += data[i]; g += data[i + 1]; b += data[i + 2]; count++;
+          }
+        }
+        if (count > 8) {
+          const rr = Math.round(r / count), gg = Math.round(g / count), bb = Math.round(b / count);
+          document.getElementById('ambient-backdrop').style.background =
+            `radial-gradient(circle at 55% 18%, rgba(${rr},${gg},${bb},0.20) 0%, rgba(14,13,16,0.95) 56%, #08080a 100%)`;
+          return;
+        }
+      } catch (e) {}
+      document.getElementById('ambient-backdrop').style.background =
+        `radial-gradient(circle at 55% 18%, ${hexToRgba(fallback, 0.16)} 0%, rgba(14,13,16,0.95) 56%, #08080a 100%)`;
+    }
+
+    // --- Time-of-Day Atmosphere & Live Listener Presence ---
+    function updateAtmosphereAndPresence() {
+      const hr = new Date().getHours();
+      let label = 'Evening Session';
+      if (hr >= 5 && hr < 12) label = 'Morning Session';
+      else if (hr >= 12 && hr < 17) label = 'Afternoon Session';
+      else if (hr >= 22 || hr < 5) label = 'Late Night Session';
+      document.getElementById('session-atmosphere-badge').textContent = label;
+
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+      if (BACKEND_API_URL) {
+        sendPresenceHeartbeat(st.id);
+        return;
+      }
+      const text = '10 listening';
+      document.getElementById('listener-presence').textContent = text;
+      document.getElementById('zen-listener-badge').textContent = text;
+      const cp = document.getElementById('chat-presence-badge'); if (cp) cp.textContent = text;
+    }
+
+    function getPresenceClientId() {
+      try {
+        let cid = sessionStorage.getItem('aurafm_client_id');
+        if (!cid) {
+          cid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('c_' + Math.random().toString(36).slice(2) + Date.now());
+          sessionStorage.setItem('aurafm_client_id', cid);
+        }
+        return cid;
+      } catch (e) {
+        return 'c_' + Math.random().toString(36).slice(2);
+      }
+    }
+
+    async function sendPresenceHeartbeat(stationId) {
+      if (!BACKEND_API_URL || !stationId) return;
+      const base = BACKEND_API_URL.replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${base}/api/presence/heartbeat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            station_id: stationId,
+            client_id: getPresenceClientId(),
+            is_playing: isPlaying
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const total = typeof data.total_listening === 'number' ? data.total_listening : 10;
+          const text = `${total} listening`;
+          document.getElementById('listener-presence').textContent = text;
+          document.getElementById('zen-listener-badge').textContent = text;
+      const cp = document.getElementById('chat-presence-badge'); if (cp) cp.textContent = text;
+        }
+      } catch (e) {}
+    }
+
+    function sendPresenceLeave(stationId) {
+      if (!BACKEND_API_URL || !stationId || !navigator.sendBeacon) return;
+      const base = BACKEND_API_URL.replace(/\/+$/, '');
+      const blob = new Blob([JSON.stringify({ station_id: stationId, client_id: getPresenceClientId() })], { type: 'application/json' });
+      navigator.sendBeacon(`${base}/api/presence/leave`, blob);
+    }
+
+    window.addEventListener('pagehide', () => {
+      const st = stations[currentStationIndex];
+      if (st) sendPresenceLeave(st.id);
+    });
+
+    // --- Media Session ---
+    function updateMediaSessionMetadata(st) {
+      if (!('mediaSession' in navigator) || !st) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: st.name,
+          artist: `${st.freq || '98.4'} FM`,
+          album: st.subtitle || 'Artist Radio',
+          artwork: st.imageUrl ? [{ src: st.imageUrl, sizes: '512x512', type: 'image/jpeg' }] : []
+        });
+      } catch (e) {}
+    }
+
+    function updateMediaSessionPosition() {
+      if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
+      if (!isFinite(activeAudio.duration) || activeAudio.duration <= 0) return;
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: activeAudio.duration,
+          playbackRate: activeAudio.playbackRate || 1,
+          position: Math.min(activeAudio.duration, Math.max(0, activeAudio.currentTime || 0))
+        });
+      } catch (e) {}
+    }
+
+    function setupMediaSessionHandlers() {
+      if (!('mediaSession' in navigator)) return;
+      const handlers = {
+        play: () => startPlayback(),
+        pause: () => pausePlayback(),
+        seekbackward: (d) => seekRelative(-(d && d.seekOffset ? d.seekOffset : 15)),
+        seekforward: (d) => seekRelative(d && d.seekOffset ? d.seekOffset : 15),
+        seekto: (d) => {
+          if (d && typeof d.seekTime === 'number' && isFinite(activeAudio.duration)) {
+            activeAudio.currentTime = Math.min(activeAudio.duration, Math.max(0, d.seekTime));
+            updateMediaSessionPosition();
+          }
+        },
+        previoustrack: () => selectStation((currentStationIndex - 1 + stations.length) % stations.length, true),
+        nexttrack: () => selectStation((currentStationIndex + 1) % stations.length, true)
+      };
+      for (const [action, fn] of Object.entries(handlers)) {
+        try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {}
+      }
+    }
+
+    // --- Artist Gallery & Mood Filters ---
+    function renderMoodFilters() {
+      const moodSet = new Set(['All']);
+      stations.forEach(st => {
+        if (Array.isArray(st.moods)) st.moods.forEach(m => moodSet.add(m));
+      });
+      if (moodSet.size === 1) ['Late Night', 'Acoustic', '90s Gold'].forEach(m => moodSet.add(m));
+      document.getElementById('mood-filter-row').innerHTML = Array.from(moodSet).map(mood => {
+        const active = activeMoodFilter === mood;
+        return `<button onclick="setMoodFilter('${mood}')"
+          class="px-2.5 py-1 rounded-lg text-[10px] font-mono shrink-0 border transition ${
+            active ? 'bg-white text-zinc-950 border-white' : 'bg-white/[0.04] text-zinc-400 border-white/[0.07] hover:text-white'
+          }">${mood}</button>`;
+      }).join('');
+    }
+
+    function setMoodFilter(mood) {
+      activeMoodFilter = mood;
+      renderMoodFilters();
+      renderGallery(false);
+    }
+
+    function renderGallery(loading = false) {
+      const listEl = document.getElementById('artist-gallery-list');
+      const countEl = document.getElementById('gallery-count');
+      const q = (document.getElementById('gallery-search').value || '').trim().toLowerCase();
+
+      if (loading) {
+        listEl.innerHTML = [0, 1, 2].map(() => `
+          <div class="flex items-center gap-3 p-2.5 rounded-xl skeleton-shimmer border border-white/[0.05]">
+            <div class="w-11 h-11 rounded-xl bg-white/10 shrink-0"></div>
+            <div class="flex-1 space-y-1.5">
+              <div class="h-3 w-24 rounded bg-white/10"></div>
+              <div class="h-2.5 w-16 rounded bg-white/5"></div>
+            </div>
+          </div>`).join('');
+        return;
+      }
+
+      renderMoodFilters();
+      const filtered = stations
+        .map((st, idx) => ({ st, idx }))
+        .filter(({ st }) => {
+          const matchesQuery = !q || (st.name || '').toLowerCase().includes(q) || String(st.freq || '').includes(q) || (st.era || '').toLowerCase().includes(q);
+          const matchesMood = activeMoodFilter === 'All' || (Array.isArray(st.moods) && st.moods.includes(activeMoodFilter));
+          return matchesQuery && matchesMood;
+        });
+
+      countEl.textContent = String(stations.length);
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-zinc-500 text-center py-8">No matching artists</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(({ st, idx }) => {
+        const active = idx === currentStationIndex;
+        const accent = st.accentColor || '#f97316';
+        const bars = active && isPlaying ? `
+          <div class="flex items-end gap-[2px] h-3 shrink-0">
+            <span class="w-[2.5px] h-full rounded-full eq-bar-1" style="background:${accent}"></span>
+            <span class="w-[2.5px] h-full rounded-full eq-bar-2" style="background:${accent}"></span>
+            <span class="w-[2.5px] h-full rounded-full eq-bar-3" style="background:${accent}"></span>
+          </div>` : `<span class="text-[10px] font-mono text-zinc-500 shrink-0">${st.freq || '98.4'}</span>`;
+
+        return `
+          <button onclick="userInteractedWithStation = true; selectStation(${idx}, true); if (window.innerWidth < 1024) closeMobileGallery();"
+            class="w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all duration-200 border ${
+              active
+                ? 'bg-white/[0.09] border-white/[0.16] shadow-md'
+                : 'bg-transparent border-transparent hover:bg-white/[0.04]'
+            }">
+            <div class="relative w-11 h-11 rounded-xl overflow-hidden bg-zinc-800 shrink-0 border border-white/10">
+              <img src="${st.imageUrl}" alt="${st.name}" onerror="this.style.opacity='0'" class="w-full h-full object-cover" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-white truncate">${st.name}</span>
+                ${bars}
+              </div>
+              <p class="text-[11px] text-zinc-400 truncate mt-0.5">${st.era || 'Artist Mix'}</p>
+            </div>
+          </button>`;
+      }).join('');
+    }
+
+    function openMobileGallery() {
+      document.getElementById('artist-sidebar').classList.remove('-translate-x-full');
+      document.getElementById('gallery-backdrop').classList.remove('hidden');
+    }
+    function closeMobileGallery() {
+      document.getElementById('artist-sidebar').classList.add('-translate-x-full');
+      document.getElementById('gallery-backdrop').classList.add('hidden');
+    }
+    function toggleGallery() {
+      if (window.innerWidth < 1024) {
+        const sb = document.getElementById('artist-sidebar');
+        if (sb.classList.contains('-translate-x-full')) openMobileGallery();
+        else closeMobileGallery();
+      } else {
+        galleryOpenDesktop = !galleryOpenDesktop;
+        document.getElementById('artist-sidebar').classList.toggle('lg:hidden', !galleryOpenDesktop);
+      }
+    }
+
+    let chatOpen = false;
+    function setRightPanel(mode) {
+      eqOpen = mode === 'eq';
+      chatOpen = mode === 'chat';
+      const eqRack = document.getElementById('eq-rack');
+      const chatRack = document.getElementById('chat-rack');
+      const grid = document.getElementById('studio-grid');
+      const eqBtn = document.getElementById('btn-toggle-eq');
+      const chatBtn = document.getElementById('btn-toggle-chat');
+
+      eqRack.classList.toggle('hidden', !eqOpen);
+      chatRack.classList.toggle('hidden', !chatOpen);
+
+      eqBtn.classList.toggle('bg-white/[0.14]', eqOpen);
+      eqBtn.classList.toggle('text-white', eqOpen);
+      eqBtn.classList.toggle('border-white/25', eqOpen);
+
+      chatBtn.classList.toggle('bg-white/[0.14]', chatOpen);
+      chatBtn.classList.toggle('text-white', chatOpen);
+      chatBtn.classList.toggle('border-white/25', chatOpen);
+
+      if (eqOpen || chatOpen) {
+        grid.classList.add('xl:grid-cols-[480px_minmax(0,540px)]', 'xl:justify-center');
+        if (eqOpen) drawEQCurve();
+        if (chatOpen) {
+          document.getElementById('chat-unread-dot').classList.add('hidden');
+          fetchChatMessages();
+          scrollChatToBottom();
+        }
+      } else {
+        grid.classList.remove('xl:grid-cols-[480px_minmax(0,540px)]', 'xl:justify-center');
+      }
+    }
+    function toggleEQRack(forceState = null) {
+      const next = forceState !== null ? forceState : !eqOpen;
+      setRightPanel(next ? 'eq' : 'none');
+    }
+    function toggleChatRack(forceState = null) {
+      const next = forceState !== null ? forceState : !chatOpen;
+      setRightPanel(next ? 'chat' : 'none');
+    }
+
+    function toggleZenMode(force = null) {
+      zenMode = force !== null ? force : !zenMode;
+      document.body.classList.toggle('zen-mode', zenMode);
+    }
+
+    // --- Progressive Tonearm Tracking ---
+    function updateTonearmAngle() {
+      const arm = document.getElementById('vinyl-tonearm');
+      if (!arm) return;
+      if (!isPlaying && !isBuffering) {
+        arm.style.transform = 'rotate(-28deg)';
+        return;
+      }
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+      const dur = (isFinite(activeAudio.duration) && activeAudio.duration > 0) ? activeAudio.duration : (st.defaultDuration || 7200);
+      const progress = Math.min(1, Math.max(0, (activeAudio.currentTime || 0) / dur));
+      const deg = 2 + progress * 16; // Sweeps from 2deg outer edge to 18deg inner groove
+      arm.style.transform = `rotate(${deg.toFixed(2)}deg)`;
+    }
+
+    // --- Single-Deck Clean Audio Playback (Zero Overlap/Mixing) ---
+    function applyVolumeToDeck(deck, level) {
+      deck.muted = isMuted;
+      deck.volume = isMuted ? 0 : Math.min(1, Math.max(0, level));
+    }
+
+    function selectStation(index, autoPlay = false, overrideSeek = null) {
+      if (index < 0 || index >= stations.length) return;
+      playbackRequestId++;
+
+      const same = currentStationIndex === index;
+      currentStationIndex = index;
+      const st = stations[index];
+      const accent = st.accentColor || '#f97316';
+
+      document.title = `${st.name} (${st.freq || '98.4'} FM) • AURA`;
+      document.getElementById('ambient-backdrop').style.background =
+        `radial-gradient(circle at 55% 18%, ${hexToRgba(accent, 0.16)} 0%, rgba(14,13,16,0.95) 56%, #08080a 100%)`;
+      document.getElementById('deck-freq-pill').textContent = `${st.freq || '98.4'} FM`;
+      document.getElementById('deck-art').src = st.imageUrl;
+      document.getElementById('deck-era').textContent = st.era || 'ARCHIVE';
+      document.getElementById('deck-artist-name').textContent = st.name;
+      document.getElementById('deck-subtitle').textContent = st.subtitle;
+
+      const playBtn = document.getElementById('btn-play-pause');
+      playBtn.style.backgroundColor = accent;
+      playBtn.style.boxShadow = `0 10px 28px ${hexToRgba(accent, 0.35)}`;
+
+      document.getElementById('time-duration').textContent = formatHMS(st.defaultDuration || 7200);
+      updateAtmosphereAndPresence();
+      updateMediaSessionMetadata(st);
+      renderMoments();
+      renderGallery();
+
+      const targetOffset = (overrideSeek !== null && overrideSeek > 0) ? overrideSeek : 0;
+
+      if (!same || activeAudio.src !== st.audioUrl) {
+        activeAudio.pause();
+        pendingSeekTarget = targetOffset > 0 ? targetOffset : null;
+        activeAudio.src = st.audioUrl;
+        activeAudio.load();
+        applyVolumeToDeck(activeAudio, masterVolume);
+        document.getElementById('time-current').textContent = formatHMS(targetOffset);
+        if (autoPlay) {
+          startPlayback();
+        } else {
+          isPlaying = false;
+          isBuffering = false;
+          setDeckStatus('Ready', 'bg-zinc-500');
+          updatePlayButtonUI();
+        }
+      } else {
+        if (overrideSeek !== null && isFinite(activeAudio.duration) && activeAudio.duration > 0) {
+          activeAudio.currentTime = Math.min(activeAudio.duration, Math.max(0, overrideSeek));
+        }
+        if (autoPlay) startPlayback();
+        else {
+          isPlaying = false;
+          isBuffering = false;
+          setDeckStatus('Ready', 'bg-zinc-500');
+          updatePlayButtonUI();
+        }
+      }
+      persistState();
+    }
+
+    function setDeckStatus(text, dotClass) {
+      document.getElementById('deck-status-text').textContent = text;
+      document.getElementById('deck-status-dot').className = `w-1.5 h-1.5 rounded-full ${dotClass}`;
+    }
+
+    function updatePlayButtonUI() {
+      const btn = document.getElementById('btn-play-pause');
+      const disc = document.getElementById('vinyl-disc');
+      const strobe = document.getElementById('platter-strobe');
+      const halo = document.getElementById('play-buffering-halo');
+      const vinylRing = document.getElementById('vinyl-buffering-ring');
+      if (isBuffering) {
+        btn.innerHTML = `<svg class="w-6 h-6 animate-spin text-white" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.25"/><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+        disc.classList.remove('vinyl-spinning'); disc.classList.add('vinyl-paused');
+        strobe.classList.remove('vinyl-spinning'); strobe.classList.add('vinyl-paused');
+        halo.classList.remove('hidden'); vinylRing.classList.remove('hidden');
+      } else if (isPlaying) {
+        btn.innerHTML = `<i data-lucide="pause" class="w-7 h-7 fill-current"></i>`;
+        disc.classList.remove('vinyl-paused'); disc.classList.add('vinyl-spinning');
+        strobe.classList.remove('vinyl-paused'); strobe.classList.add('vinyl-spinning');
+        halo.classList.add('hidden'); vinylRing.classList.add('hidden');
+      } else {
+        btn.innerHTML = `<i data-lucide="play" class="w-7 h-7 fill-current ml-0.5"></i>`;
+        disc.classList.remove('vinyl-spinning'); disc.classList.add('vinyl-paused');
+        strobe.classList.remove('vinyl-spinning'); strobe.classList.add('vinyl-paused');
+        halo.classList.add('hidden'); vinylRing.classList.add('hidden');
+      }
+      updateTonearmAngle();
+      updateVinylTextureGain();
+      if ('mediaSession' in navigator) {
+        try { navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'; } catch (e) {}
+      }
+      renderGallery();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function startPlayback() {
+      const reqId = ++playbackRequestId;
+      const wasStopped = activeAudio.paused && !isPlaying;
+      initAudioDSP();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      if (wasStopped) playNeedleDropSound();
+      isBuffering = true;
+      setDeckStatus('Buffering', 'bg-amber-400 animate-pulse');
+      updatePlayButtonUI();
+      activeAudio.playbackRate = dsp.speed;
+      activeAudio.preservesPitch = dsp.preservePitch;
+      applyVolumeToDeck(activeAudio, masterVolume);
+      activeAudio.play().then(() => {
+        if (reqId !== playbackRequestId) return;
+        isBuffering = false;
+        isPlaying = true;
+        setDeckStatus('Live', 'bg-emerald-400');
+        updatePlayButtonUI();
+        updateMediaSessionPosition();
+      }).catch(() => {
+        if (reqId !== playbackRequestId) return;
+        isBuffering = false;
+        isPlaying = false;
+        setDeckStatus('Ready', 'bg-zinc-500');
+        updatePlayButtonUI();
+      });
+    }
+
+    function pausePlayback() {
+      playbackRequestId++;
+      activeAudio.pause();
+      isPlaying = false;
+      isBuffering = false;
+      setDeckStatus('Paused', 'bg-zinc-500');
+      updatePlayButtonUI();
+      persistState();
+    }
+
+    function togglePlayPause() {
+      if (activeAudio.paused) startPlayback();
+      else pausePlayback();
+    }
+
+    function seekRelative(delta) {
+      if (!isFinite(activeAudio.duration) || activeAudio.duration <= 0) return;
+      activeAudio.currentTime = Math.min(activeAudio.duration, Math.max(0, activeAudio.currentTime + delta));
+      updateTonearmAngle();
+      updateMediaSessionPosition();
+      persistState();
+    }
+
+    function bindDeckEvents(deck) {
+      deck.addEventListener('timeupdate', () => {
+        if (deck !== activeAudio) return;
+        document.getElementById('time-current').textContent = formatHMS(deck.currentTime);
+        if (isFinite(deck.duration) && deck.duration > 0) {
+          document.getElementById('time-duration').textContent = formatHMS(deck.duration);
+        }
+        updateTonearmAngle();
+        if (Math.floor(deck.currentTime) % 5 === 0) persistState();
+        updateMediaSessionPosition();
+      });
+      deck.addEventListener('loadedmetadata', () => {
+        if (deck !== activeAudio) return;
+        const st = stations[currentStationIndex];
+        if (isFinite(deck.duration) && deck.duration > 0) {
+          document.getElementById('time-duration').textContent = formatHMS(deck.duration);
+          if (pendingSeekTarget !== null) {
+            deck.currentTime = Math.min(Math.max(0, pendingSeekTarget), Math.max(0, deck.duration - 2));
+            pendingSeekTarget = null;
+          }
+        }
+        updateTonearmAngle();
+        updateMediaSessionPosition();
+      });
+      deck.addEventListener('waiting', () => {
+        if (deck === activeAudio && isPlaying) {
+          isBuffering = true; setDeckStatus('Buffering', 'bg-amber-400 animate-pulse'); updatePlayButtonUI();
+        }
+      });
+      deck.addEventListener('playing', () => {
+        if (deck !== activeAudio) return;
+        isBuffering = false; isPlaying = true; setDeckStatus('Live', 'bg-emerald-400'); updatePlayButtonUI();
+      });
+      deck.addEventListener('ended', () => {
+        if (deck !== activeAudio) return;
+        selectStation((currentStationIndex + 1) % stations.length, true, 0);
+      });
+      deck.addEventListener('error', () => {
+        if (deck !== activeAudio) return;
+        const wasActive = isBuffering || isPlaying;
+        isBuffering = false; isPlaying = false;
+        setDeckStatus(wasActive ? 'Error' : 'Ready', wasActive ? 'bg-rose-500' : 'bg-zinc-500');
+        updatePlayButtonUI();
+      });
+    }
+    bindDeckEvents(deckA);
+
+    // --- Real-Time Spectrum + Analog L/R VU Meter Canvas ---
+    const radialCanvas = document.getElementById('radial-wave-canvas');
+    const radialCtx = radialCanvas.getContext('2d');
+    const RADIAL_COUNT = 150;
+    const radialHeights = new Float32Array(RADIAL_COUNT).fill(0.14);
+
+    function resizeRadialCanvas() {
+      const rect = radialCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (rect.width > 0 && rect.height > 0) {
+        radialCanvas.width = rect.width * dpr;
+        radialCanvas.height = rect.height * dpr;
+        radialCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
+    let prevBass = 0;
+    let beatEnvelope = 0;
+    function drawRadialBeatRing(accent, hasLiveFFT) {
+      const rect = radialCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (radialCanvas.width !== Math.round(rect.width * dpr) || radialCanvas.height !== Math.round(rect.height * dpr)) {
+        resizeRadialCanvas();
+      }
+      const w = rect.width, h = rect.height;
+      radialCtx.clearRect(0, 0, w, h);
+
+      const cx = w / 2, cy = h / 2;
+      const platterRadius = (w < 270 ? 96 : 112) + 4;
+      const maxBarLen = w < 270 ? 28 : 34;
+
+      let bassEnergy = 0;
+      let kickImpulse = 0;
+      let liveRMS = 0;
+      const volGain = isMuted ? 1 : (1 / Math.max(0.25, masterVolume));
+      if (hasLiveFFT && fftData) {
+        bassEnergy = Math.min(1, ((fftData[1] + fftData[2] + fftData[3] + fftData[4] + fftData[5]) / (5 * 255)) * volGain);
+        kickImpulse = Math.max(0, bassEnergy - prevBass) * 2.4;
+        prevBass = prevBass * 0.62 + bassEnergy * 0.38;
+        beatEnvelope = Math.max(kickImpulse, beatEnvelope * 0.78);
+        liveRMS = Math.min(1, Math.max(computeRMS(analyserL, timeDataL), computeRMS(analyserR, timeDataR)) * volGain);
+      }
+
+      radialCtx.lineCap = 'round';
+      const half = RADIAL_COUNT / 2;
+      for (let i = 0; i < RADIAL_COUNT; i++) {
+        let target = 0.08;
+        if (isPlaying && !activeAudio.paused) {
+          if (hasLiveFFT && fftData) {
+            const symIdx = i < half ? i : (RADIAL_COUNT - 1 - i);
+            const norm = symIdx / half;
+            // Logarithmic mapping across 512 FFT bins (bass -> mids -> highs)
+            const bin = Math.min(fftData.length - 1, Math.max(1, Math.floor(Math.pow(norm, 1.45) * (fftData.length * 0.42))));
+            const rawAmp = (fftData[bin] / 255) * volGain;
+            const shaped = Math.pow(Math.min(1, rawAmp * 1.4), 0.68);
+            target = Math.max(0.10, Math.min(1, shaped * 0.78 + liveRMS * 0.22 + beatEnvelope * 0.38));
+          } else {
+            const kick = Math.pow(Math.max(0, Math.sin(wavePhase * 2.8)), 3) * 0.42;
+            const groove = Math.sin(wavePhase * 3.1 + i * 0.28) * 0.30 + Math.cos(wavePhase * 2.1 - i * 0.18) * 0.26;
+            target = Math.max(0.14, Math.min(1, 0.26 + Math.abs(groove) + kick));
+          }
+        }
+        const rate = target > radialHeights[i] ? 0.68 : 0.28; // Instant beat snap, clean decay
+        radialHeights[i] += (target - radialHeights[i]) * rate;
+
+        // Pure fixed radial angles when locked to real FFT; gentle drift only on fallback
+        const angle = (i / RADIAL_COUNT) * Math.PI * 2 - Math.PI / 2 + (hasLiveFFT ? 0 : wavePhase * 0.06);
+        const len = 2.5 + radialHeights[i] * maxBarLen;
+        const x1 = cx + Math.cos(angle) * platterRadius;
+        const y1 = cy + Math.sin(angle) * platterRadius;
+        const x2 = cx + Math.cos(angle) * (platterRadius + len);
+        const y2 = cy + Math.sin(angle) * (platterRadius + len);
+
+        radialCtx.strokeStyle = isPlaying && !activeAudio.paused
+          ? hexToRgba(accent, 0.34 + radialHeights[i] * 0.66)
+          : 'rgba(255, 255, 255, 0.13)';
+        radialCtx.lineWidth = 1.4;
+        radialCtx.beginPath();
+        radialCtx.moveTo(x1, y1);
+        radialCtx.lineTo(x2, y2);
+        radialCtx.stroke();
+      }
+    }
+
+    const waveCanvas = document.getElementById('waveform-canvas');
+    const waveCtx = waveCanvas.getContext('2d');
+    const scrubTooltip = document.getElementById('scrub-tooltip');
+    const BAR_COUNT = 64;
+    const baseEnvelope = Array.from({ length: BAR_COUNT }, (_, i) => Math.max(0.16, Math.min(0.95, Math.sin(i * 0.28) * 0.32 + 0.45 + Math.cos(i * 0.62) * 0.22)));
+    const liveHeights = new Float32Array(baseEnvelope);
+    let wavePhase = 0;
+    let vuLevelL = 0, vuLevelR = 0;
+
+    function resizeWaveCanvas() {
+      const rect = waveCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (rect.width > 0 && rect.height > 0) {
+        waveCanvas.width = rect.width * dpr; waveCanvas.height = rect.height * dpr;
+        waveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+    window.addEventListener('resize', () => { resizeWaveCanvas(); resizeRadialCanvas(); });
+
+    function computeRMS(analyser, arr) {
+      if (!analyser || !arr || !isPlaying || activeAudio.paused) return 0;
+      analyser.getByteTimeDomainData(arr);
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const v = (arr[i] - 128) / 128;
+        sum += v * v;
+      }
+      return Math.min(1, Math.sqrt(sum / arr.length) * 3.1);
+    }
+
+    function drawSingleVUMeter(ctx, x, y, w, h, level, label, accent) {
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      const cx = x + w / 2, cy = y + h + 8, r = Math.min(w * 0.44, h * 0.85);
+      const startAng = Math.PI * 1.18, endAng = Math.PI * 1.82;
+
+      // Scale arc
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startAng, startAng + (endAng - startAng) * 0.72);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(244,63,94,0.7)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, startAng + (endAng - startAng) * 0.72, endAng);
+      ctx.stroke();
+
+      // Needle
+      const ang = startAng + Math.min(1, Math.max(0, level)) * (endAng - startAng);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * (r + 3), cy + Math.sin(ang) * (r + 3));
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText(label, x + 8, y + 14);
+    }
+
+    function drawWaveform() {
+      requestAnimationFrame(drawWaveform);
+      const rect = waveCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (waveCanvas.width !== Math.round(rect.width * dpr) || waveCanvas.height !== Math.round(rect.height * dpr)) {
+        resizeWaveCanvas();
+      }
+      const w = rect.width, h = rect.height;
+      waveCtx.clearRect(0, 0, w, h);
+
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+      const accent = st.accentColor || '#f97316';
+      if (isPlaying && !activeAudio.paused) wavePhase += 0.085;
+
+
+      let hasLiveFFT = false;
+      if (analyserNode && fftData && isPlaying && !activeAudio.paused) {
+        analyserNode.getByteFrequencyData(fftData);
+        for (let j = 0; j < 24; j++) { if (fftData[j] > 2) { hasLiveFFT = true; break; } }
+      }
+      drawRadialBeatRing(accent, hasLiveFFT);
+
+      if (meterMode === 'vu') {
+        let rmsL = computeRMS(analyserL, timeDataL);
+        let rmsR = computeRMS(analyserR, timeDataR);
+        if (isPlaying && !activeAudio.paused && rmsL === 0 && rmsR === 0) {
+          rmsL = Math.max(0.12, Math.min(0.88, 0.42 + Math.sin(wavePhase * 1.9) * 0.24 + Math.cos(wavePhase * 3.1) * 0.14)) * masterVolume;
+          rmsR = Math.max(0.12, Math.min(0.88, 0.42 + Math.cos(wavePhase * 1.7) * 0.24 + Math.sin(wavePhase * 2.9) * 0.14)) * masterVolume;
+        }
+        vuLevelL += (rmsL - vuLevelL) * 0.22;
+        vuLevelR += (rmsR - vuLevelR) * 0.22;
+        const pad = 8, halfW = (w - pad) / 2;
+        drawSingleVUMeter(waveCtx, 0, 4, halfW, h - 8, vuLevelL, 'L VU', accent);
+        drawSingleVUMeter(waveCtx, halfW + pad, 4, halfW, h - 8, vuLevelR, 'R VU', accent);
+        return;
+      }
+
+      const dur = (isFinite(activeAudio.duration) && activeAudio.duration > 0) ? activeAudio.duration : (st.defaultDuration || 7200);
+      const playedBars = Math.floor(Math.min(1, Math.max(0, activeAudio.currentTime / dur)) * BAR_COUNT);
+
+
+
+      const gap = 2.5, barW = Math.max(2, (w - gap * (BAR_COUNT - 1)) / BAR_COUNT), midY = h / 2;
+      for (let i = 0; i < BAR_COUNT; i++) {
+        let target = baseEnvelope[i];
+        if (isPlaying && !activeAudio.paused) {
+          if (hasLiveFFT) {
+            const bin = Math.min(fftData.length - 1, Math.floor((i / BAR_COUNT) * (fftData.length * 0.72)));
+            target = Math.max(0.14, Math.min(0.98, baseEnvelope[i] * 0.35 + (fftData[bin] / 255) * 0.78));
+          } else {
+            const beat = Math.sin(wavePhase * 1.6) * 0.22 + Math.cos(wavePhase * 2.5 + i * 0.45) * 0.26;
+            target = Math.max(0.14, Math.min(0.98, (baseEnvelope[i] * 0.72 + Math.abs(beat)) * (0.55 + masterVolume * 0.45)));
+          }
+        }
+        liveHeights[i] += (target - liveHeights[i]) * 0.24;
+        const bh = Math.max(5, liveHeights[i] * (h * 0.88));
+        waveCtx.fillStyle = (i <= playedBars && (activeAudio.currentTime > 0 || i === 0)) ? accent : 'rgba(255, 255, 255, 0.2)';
+        waveCtx.beginPath();
+        waveCtx.roundRect(i * (barW + gap), midY - bh / 2, barW, bh, 999);
+        waveCtx.fill();
+      }
+    }
+    requestAnimationFrame(drawWaveform);
+
+    document.getElementById('btn-mode-spectrum').addEventListener('click', () => {
+      meterMode = 'spectrum';
+      document.getElementById('btn-mode-spectrum').className = 'px-2 py-0.5 rounded-md text-[10px] font-mono bg-white/15 text-white transition';
+      document.getElementById('btn-mode-vu').className = 'px-2 py-0.5 rounded-md text-[10px] font-mono text-zinc-400 hover:text-zinc-200 transition';
+    });
+    document.getElementById('btn-mode-vu').addEventListener('click', () => {
+      meterMode = 'vu';
+      document.getElementById('btn-mode-vu').className = 'px-2 py-0.5 rounded-md text-[10px] font-mono bg-white/15 text-white transition';
+      document.getElementById('btn-mode-spectrum').className = 'px-2 py-0.5 rounded-md text-[10px] font-mono text-zinc-400 hover:text-zinc-200 transition';
+    });
+
+    function getCanvasRatio(e) {
+      const rect = waveCanvas.getBoundingClientRect();
+      const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : e.clientX);
+      return { ratio: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)), rect };
+    }
+    function showScrubTooltip(ratio, rect) {
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+      const dur = (isFinite(activeAudio.duration) && activeAudio.duration > 0) ? activeAudio.duration : (st.defaultDuration || 7200);
+      scrubTooltip.textContent = formatHMS(ratio * dur);
+      const clampedPx = Math.min(rect.width - 28, Math.max(28, ratio * rect.width));
+      scrubTooltip.style.left = `${clampedPx + 12}px`;
+      scrubTooltip.classList.remove('hidden');
+    }
+    function seekFromCanvas(e) {
+      const { ratio, rect } = getCanvasRatio(e);
+      showScrubTooltip(ratio, rect);
+      if (isFinite(activeAudio.duration) && activeAudio.duration > 0) {
+        activeAudio.currentTime = ratio * activeAudio.duration;
+        updateTonearmAngle();
+        updateMediaSessionPosition();
+      }
+    }
+    let draggingWave = false;
+    waveCanvas.addEventListener('mousedown', (e) => { draggingWave = true; seekFromCanvas(e); });
+    waveCanvas.addEventListener('mousemove', (e) => {
+      const { ratio, rect } = getCanvasRatio(e);
+      if (draggingWave) seekFromCanvas(e); else showScrubTooltip(ratio, rect);
+    });
+    waveCanvas.addEventListener('mouseleave', () => { if (!draggingWave) scrubTooltip.classList.add('hidden'); });
+    window.addEventListener('mousemove', (e) => { if (draggingWave) seekFromCanvas(e); });
+    window.addEventListener('mouseup', () => { if (draggingWave) { draggingWave = false; scrubTooltip.classList.add('hidden'); persistState(); } });
+    waveCanvas.addEventListener('touchstart', (e) => { draggingWave = true; seekFromCanvas(e); }, { passive: true });
+    waveCanvas.addEventListener('touchmove', (e) => { if (draggingWave) seekFromCanvas(e); }, { passive: true });
+    waveCanvas.addEventListener('touchend', () => { draggingWave = false; scrubTooltip.classList.add('hidden'); persistState(); });
+
+    // --- Equalizer & Room Acoustics UI ---
+    function renderEQUI() {
+      document.getElementById('eq-presets-row').innerHTML = Object.keys(EQ_PRESETS).map(name => {
+        const active = dsp.preset === name;
+        return `<button onclick="applyEQPreset('${name}')"
+          class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${
+            active ? 'bg-white text-zinc-950 border-white' : 'bg-white/[0.04] text-zinc-300 border-white/[0.07] hover:bg-white/[0.1]'
+          }">${name}</button>`;
+      }).join('');
+
+      document.getElementById('room-acoustics-row').innerHTML = Object.entries(ROOM_PROFILES).map(([key, prof]) => {
+        const active = dsp.room === key;
+        return `<button onclick="setRoomAcoustics('${key}')"
+          class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${
+            active ? 'bg-white text-zinc-950 border-white' : 'bg-white/[0.04] text-zinc-300 border-white/[0.07] hover:bg-white/[0.1]'
+          }">${prof.label}</button>`;
+      }).join('');
+      document.getElementById('room-active-label').textContent = (ROOM_PROFILES[dsp.room] || ROOM_PROFILES.studio).label;
+      document.getElementById('eq-active-preset').textContent = dsp.preset;
+
+      document.getElementById('eq-bands-grid').innerHTML = EQ_LABELS.map((lbl, idx) => {
+        const val = dsp.bands[idx] || 0;
+        return `
+          <div class="flex flex-col items-center gap-1.5">
+            <span id="eq-db-${idx}" class="text-[10px] font-mono tabular-nums ${val === 0 ? 'text-zinc-500' : 'text-zinc-200'}">${val > 0 ? '+' : ''}${val}</span>
+            <input type="range" min="-12" max="12" step="0.5" value="${val}" class="eq-fader"
+              oninput="onEQBandChange(${idx}, this.value)" />
+            <span class="text-[10px] font-mono text-zinc-500">${lbl}</span>
+          </div>`;
+      }).join('');
+
+      document.getElementById('ctrl-subbass').value = String(dsp.subBass);
+      document.getElementById('val-subbass').textContent = `+${dsp.subBass} dB`;
+      document.getElementById('ctrl-air').value = String(dsp.air);
+      document.getElementById('val-air').textContent = `${dsp.air > 0 ? '+' : ''}${dsp.air} dB`;
+      document.getElementById('ctrl-warmth').value = String(dsp.warmth);
+      document.getElementById('val-warmth').textContent = `${dsp.warmth}%`;
+      document.getElementById('ctrl-pan').value = String(dsp.pan);
+      document.getElementById('val-pan').textContent = dsp.pan === 0 ? 'Center' : (dsp.pan < 0 ? `L ${Math.round(-dsp.pan * 100)}%` : `R ${Math.round(dsp.pan * 100)}%`);
+      document.getElementById('ctrl-width').value = String(dsp.width);
+      document.getElementById('val-width').textContent = `${dsp.width}%`;
+      document.getElementById('ctrl-speed').value = String(dsp.speed);
+      document.getElementById('val-speed').textContent = `${dsp.speed.toFixed(2)}x`;
+      document.getElementById('ctrl-mono').checked = dsp.mono;
+      document.getElementById('ctrl-preserve-pitch').checked = dsp.preservePitch;
+      document.getElementById('ctrl-crossfade').value = String(dsp.crossfadeMs);
+      document.getElementById('ctrl-needle-drop').checked = dsp.needleDrop;
+      document.getElementById('ctrl-vinyl-texture').checked = dsp.vinylTexture;
+
+      const pwrBtn = document.getElementById('btn-dsp-power');
+      pwrBtn.textContent = dsp.enabled ? 'DSP On' : 'Bypass';
+      pwrBtn.className = dsp.enabled
+        ? 'px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-mono uppercase tracking-wider transition'
+        : 'px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/[0.08] text-zinc-400 text-[11px] font-mono uppercase tracking-wider transition';
+
+      document.querySelectorAll('#comp-mode-group button').forEach(btn => {
+        const active = btn.dataset.comp === dsp.compressor;
+        btn.className = active
+          ? 'px-2 py-0.5 rounded bg-white/20 text-white font-mono text-[10px]'
+          : 'px-2 py-0.5 rounded bg-white/[0.05] text-zinc-400 hover:text-zinc-200 font-mono text-[10px]';
+      });
+      drawEQCurve();
+    }
+
+    function setRoomAcoustics(roomKey) {
+      if (!ROOM_PROFILES[roomKey]) return;
+      dsp.room = roomKey;
+      dsp.enabled = true;
+      renderEQUI();
+      applyDSPSettings();
+      saveDSPState();
+    }
+
+    function drawEQCurve() {
+      const canvas = document.getElementById('eq-curve-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const w = rect.width, h = rect.height, mid = h / 2;
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+      const accent = dsp.enabled ? (st.accentColor || '#f97316') : '#71717a';
+      const pts = dsp.bands.map((g, i) => ({
+        x: (i / (dsp.bands.length - 1)) * (w - 16) + 8,
+        y: mid - ((dsp.enabled ? g : 0) / 12) * (mid - 8)
+      }));
+
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const cx = (pts[i].x + pts[i + 1].x) / 2, cy = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, cx, cy);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y); ctx.stroke();
+      ctx.lineTo(pts[pts.length - 1].x, h); ctx.lineTo(pts[0].x, h); ctx.closePath();
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, hexToRgba(accent, 0.28)); grad.addColorStop(1, hexToRgba(accent, 0.0));
+      ctx.fillStyle = grad; ctx.fill();
+    }
+
+    function applyEQPreset(name) {
+      if (!EQ_PRESETS[name]) return;
+      dsp.preset = name; dsp.bands = [...EQ_PRESETS[name]]; dsp.enabled = true;
+      renderEQUI(); applyDSPSettings(); saveDSPState();
+    }
+
+    function onEQBandChange(idx, val) {
+      dsp.bands[idx] = parseFloat(val); dsp.preset = 'Custom';
+      document.getElementById('eq-active-preset').textContent = 'Custom';
+      const lbl = document.getElementById(`eq-db-${idx}`);
+      lbl.textContent = `${dsp.bands[idx] > 0 ? '+' : ''}${dsp.bands[idx]}`;
+      lbl.className = `text-[10px] font-mono tabular-nums ${dsp.bands[idx] === 0 ? 'text-zinc-500' : 'text-zinc-200'}`;
+      applyDSPSettings(); saveDSPState();
+    }
+
+    document.getElementById('btn-dsp-power').addEventListener('click', () => { dsp.enabled = !dsp.enabled; renderEQUI(); applyDSPSettings(); saveDSPState(); });
+    document.getElementById('btn-eq-reset').addEventListener('click', () => { dsp = { ...DEFAULT_DSP, bands: [...DEFAULT_DSP.bands] }; renderEQUI(); applyDSPSettings(); saveDSPState(); showToast('Audio settings reset'); });
+    document.getElementById('ctrl-subbass').addEventListener('input', (e) => { dsp.subBass = parseFloat(e.target.value); document.getElementById('val-subbass').textContent = `+${dsp.subBass} dB`; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-air').addEventListener('input', (e) => { dsp.air = parseFloat(e.target.value); document.getElementById('val-air').textContent = `${dsp.air > 0 ? '+' : ''}${dsp.air} dB`; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-warmth').addEventListener('input', (e) => { dsp.warmth = parseInt(e.target.value, 10); document.getElementById('val-warmth').textContent = `${dsp.warmth}%`; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-pan').addEventListener('input', (e) => { dsp.pan = parseFloat(e.target.value); document.getElementById('val-pan').textContent = dsp.pan === 0 ? 'Center' : (dsp.pan < 0 ? `L ${Math.round(-dsp.pan * 100)}%` : `R ${Math.round(dsp.pan * 100)}%`); applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-width').addEventListener('input', (e) => { dsp.width = parseInt(e.target.value, 10); document.getElementById('val-width').textContent = `${dsp.width}%`; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-speed').addEventListener('input', (e) => { dsp.speed = parseFloat(e.target.value); document.getElementById('val-speed').textContent = `${dsp.speed.toFixed(2)}x`; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-mono').addEventListener('change', (e) => { dsp.mono = e.target.checked; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-preserve-pitch').addEventListener('change', (e) => { dsp.preservePitch = e.target.checked; applyDSPSettings(); saveDSPState(); });
+    document.getElementById('ctrl-needle-drop').addEventListener('change', (e) => { dsp.needleDrop = e.target.checked; saveDSPState(); });
+    document.getElementById('ctrl-vinyl-texture').addEventListener('change', (e) => { dsp.vinylTexture = e.target.checked; updateVinylTextureGain(); saveDSPState(); });
+    document.getElementById('ctrl-crossfade').addEventListener('change', (e) => { dsp.crossfadeMs = parseInt(e.target.value, 10); saveDSPState(); });
+    document.querySelectorAll('#comp-mode-group button').forEach(btn => {
+      btn.addEventListener('click', () => { dsp.compressor = btn.dataset.comp; renderEQUI(); applyDSPSettings(); saveDSPState(); });
+    });
+
+    // --- Share Modal, Deep Slug Link & Screenshot Generator ---
+    const PUBLIC_SITE_URL = 'https://aura-fm-pi.vercel.app/';
+    let cachedShareBlob = null;
+    let cachedShareStationId = null;
+
+    function slugifyStation(text) {
+      return String(text || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    }
+
+    function getDeepShareUrl() {
+      const st = stations[currentStationIndex];
+      const sec = Math.floor(activeAudio.currentTime || 0);
+      const slug = st.id || slugifyStation(st.name) || 'station';
+      let baseUrl = PUBLIC_SITE_URL;
+      try {
+        if (window.location.protocol === 'https:' || window.location.protocol === 'http:') {
+          baseUrl = window.location.origin + window.location.pathname;
+        }
+      } catch (e) {}
+      const u = new URL(baseUrl);
+      u.searchParams.set('station', slug);
+      if (sec > 0) u.searchParams.set('t', String(sec));
+      return u.toString();
+    }
+
+    async function loadCorsImageForCanvas(url) {
+      if (!url) return null;
+      return await new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(null), 2200);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => { clearTimeout(timer); resolve(img); };
+        img.onerror = () => { clearTimeout(timer); resolve(null); };
+        img.src = url;
+      });
+    }
+
+    async function buildShareScreenshotBlob(st, isStory = false) {
+      const accent = st.accentColor || '#f97316';
+      const W = isStory ? 720 : 900;
+      const H = isStory ? 1280 : 472;
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      const gx = isStory ? 360 : 230;
+      const gy = isStory ? 440 : 236;
+      const bg = ctx.createRadialGradient(gx, gy, 40, gx, gy, isStory ? 640 : 660);
+      bg.addColorStop(0, hexToRgba(accent, 0.42));
+      bg.addColorStop(0.55, '#121015');
+      bg.addColorStop(1, '#070709');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const artImg = await loadCorsImageForCanvas(st.imageUrl);
+      const cx = isStory ? 360 : 218;
+      const cy = isStory ? 480 : 236;
+      const rad = isStory ? 190 : 146;
+
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, rad + 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      if (artImg) {
+        try { ctx.drawImage(artImg, cx - rad, cy - rad, rad * 2, rad * 2); } catch (e) {}
+      } else {
+        const lbl = ctx.createRadialGradient(cx, cy, 8, cx, cy, rad);
+        lbl.addColorStop(0, accent);
+        lbl.addColorStop(1, '#18181b');
+        ctx.fillStyle = lbl;
+        ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = '#070709';
+      ctx.beginPath(); ctx.arc(cx, cy, isStory ? 28 : 20, 0, Math.PI * 2); ctx.fill();
+
+      const timeStr = formatHMS(activeAudio.currentTime || 0);
+      if (isStory) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.font = '500 20px "JetBrains Mono", monospace';
+        ctx.fillText(`${st.freq || '98.4'} FM  •  ${st.era || 'ARCHIVE'}`, 360, 750);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 54px Georgia, serif';
+        ctx.fillText(st.name.slice(0, 22), 360, 825);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.font = '400 22px "JetBrains Mono", monospace';
+        ctx.fillText(`TIMESTAMP ${timeStr}`, 360, 885);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        ctx.font = '600 24px Inter, sans-serif';
+        ctx.fillText('A U R A   F M', 360, 1160);
+      } else {
+        const tx = 420;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = accent;
+        ctx.font = '600 17px "JetBrains Mono", monospace';
+        ctx.fillText(`AURA FM  •  ${st.freq || '98.4'} FM`, tx, 134);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 48px Georgia, serif';
+        ctx.fillText(st.name.slice(0, 20), tx, 198);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.68)';
+        ctx.font = '400 18px Inter, sans-serif';
+        ctx.fillText((st.subtitle || '24/7 Artist Radio').slice(0, 40), tx, 240);
+
+        for (let i = 0; i < 28; i++) {
+          const bh = 9 + Math.round((Math.sin(i * 0.55) * 0.5 + 0.5) * 26);
+          ctx.fillStyle = i < 12 ? accent : 'rgba(255,255,255,0.22)';
+          ctx.fillRect(tx + i * 13, 295 - bh / 2, 6, bh);
+        }
+
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.font = '500 15px "JetBrains Mono", monospace';
+        ctx.fillText(`LISTEN AT ${timeStr}  •  OPEN LINK TO TUNE IN`, tx, 355);
+      }
+
+      return await new Promise((resolve) => {
+        try { canvas.toBlob(resolve, 'image/png'); } catch (e) { resolve(null); }
+      });
+    }
+
+    document.getElementById('btn-share').addEventListener('click', () => {
+      const st = stations[currentStationIndex];
+      document.getElementById('share-preview-img').src = st.imageUrl;
+      document.getElementById('share-preview-title').textContent = st.name;
+      document.getElementById('share-preview-meta').textContent = `${st.freq || '98.4'} FM • ${formatHMS(activeAudio.currentTime || 0)}`;
+      document.getElementById('share-url-input').value = getDeepShareUrl();
+      document.getElementById('share-modal').classList.remove('hidden');
+      // Pre-build screenshot in background so click handler stays within user gesture
+      cachedShareBlob = null;
+      cachedShareStationId = st.id;
+      buildShareScreenshotBlob(st, false).then((blob) => {
+        if (cachedShareStationId === st.id) cachedShareBlob = blob;
+      });
+    });
+    document.getElementById('btn-close-share').addEventListener('click', () => document.getElementById('share-modal').classList.add('hidden'));
+
+    document.getElementById('btn-copy-share-url').addEventListener('click', () => {
+      const shareUrl = document.getElementById('share-url-input').value || getDeepShareUrl();
+      copyTextFallback(shareUrl).then(() => showToast('Song link copied'));
+    });
+
+    document.getElementById('btn-share-link').addEventListener('click', async () => {
+      const st = stations[currentStationIndex];
+      const shareUrl = getDeepShareUrl();
+      const shareText = `Listen to ${st.name} (${st.freq || '98.4'} FM) on AURA`;
+      document.getElementById('share-modal').classList.add('hidden');
+
+      if (navigator.share) {
+        try {
+          if (cachedShareBlob && cachedShareStationId === st.id && navigator.canShare) {
+            const file = new File([cachedShareBlob], `${st.id || 'aura'}-share.png`, { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: `${st.name} • AURA FM`, text: shareText, url: shareUrl });
+              return;
+            }
+          }
+          await navigator.share({ title: `${st.name} • AURA FM`, text: shareText, url: shareUrl });
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+
+      await copyTextFallback(`${shareText}
+${shareUrl}`);
+      const blob = cachedShareBlob || await buildShareScreenshotBlob(st, false);
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `${st.id || 'aura'}-share.png`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast('Link copied & screenshot saved');
+      } else {
+        showToast('Song link copied');
+      }
+    });
+
+    document.getElementById('btn-share-story-card').addEventListener('click', async () => {
+      const st = stations[currentStationIndex];
+      document.getElementById('share-modal').classList.add('hidden');
+      const blob = await buildShareScreenshotBlob(st, true);
+      if (!blob) { showToast('Could not generate card'); return; }
+      if (navigator.canShare) {
+        const file = new File([blob], `${st.id}-aura-card.png`, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: `${st.name} on AURA`, url: getDeepShareUrl() }); return; } catch (e) {}
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${st.id}-aura-story.png`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast('9:16 Vinyl Story Card downloaded');
+    });
+
+    // --- Swipe Card to Switch Stations ---
+    const playerCard = document.getElementById('player-card');
+    let swipeStartX = null, swipeStartY = null, swipeIgnore = false;
+    playerCard.addEventListener('touchstart', (e) => {
+      if (e.target.closest('#waveform-canvas, .studio-range, button')) { swipeIgnore = true; return; }
+      swipeIgnore = false;
+      swipeStartX = e.touches[0].clientX; swipeStartY = e.touches[0].clientY;
+    }, { passive: true });
+    playerCard.addEventListener('touchend', (e) => {
+      if (swipeIgnore || swipeStartX === null) return;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      const dy = e.changedTouches[0].clientY - swipeStartY;
+      swipeStartX = null; swipeStartY = null;
+      if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        const nextIdx = dx < 0 ? (currentStationIndex + 1) % stations.length : (currentStationIndex - 1 + stations.length) % stations.length;
+        selectStation(nextIdx, isPlaying);
+        showToast(`${stations[nextIdx].name} • ${stations[nextIdx].freq} FM`);
+      }
+    }, { passive: true });
+
+    // --- Sleep Timer ---
+    const SLEEP_STEPS = [0, 15, 30, 60];
+    let sleepIdx = 0, sleepDeadline = null, sleepInterval = null;
+    function clearSleepTimer() {
+      sleepIdx = 0; sleepDeadline = null;
+      if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
+      const label = document.getElementById('sleep-timer-label');
+      label.classList.add('hidden'); label.textContent = '';
+      applyVolumeToDeck(activeAudio, masterVolume);
+    }
+    document.getElementById('btn-sleep-timer').addEventListener('click', () => {
+      sleepIdx = (sleepIdx + 1) % SLEEP_STEPS.length;
+      const mins = SLEEP_STEPS[sleepIdx];
+      if (mins === 0) { clearSleepTimer(); showToast('Sleep timer off'); return; }
+      sleepDeadline = Date.now() + mins * 60 * 1000;
+      const label = document.getElementById('sleep-timer-label');
+      label.classList.remove('hidden'); label.textContent = `${mins}m`;
+      showToast(`Sleep timer: ${mins} min`);
+      if (sleepInterval) clearInterval(sleepInterval);
+      sleepInterval = setInterval(() => {
+        if (!sleepDeadline) return;
+        const remMs = sleepDeadline - Date.now();
+        if (remMs <= 0) { clearSleepTimer(); pausePlayback(); showToast('Sleep timer paused'); return; }
+        label.textContent = remMs < 60000 ? `${Math.ceil(remMs / 1000)}s` : `${Math.ceil(remMs / 60000)}m`;
+        if (remMs < 10000 && !isMuted && isPlaying) activeAudio.volume = Math.max(0, masterVolume * (remMs / 10000));
+      }, 1000);
+    });
+
+    // --- Screen Wake Lock ---
+    let wakeLockEnabled = false, wakeSentinel = null;
+    const wakeBtn = document.getElementById('btn-wake-lock');
+    async function acquireWakeLock() {
+      if (!('wakeLock' in navigator)) return false;
+      try { wakeSentinel = await navigator.wakeLock.request('screen'); wakeSentinel.addEventListener('release', () => { wakeSentinel = null; }); return true; } catch (e) { return false; }
+    }
+    wakeBtn.addEventListener('click', async () => {
+      if (!('wakeLock' in navigator)) { showToast('Wake Lock unavailable'); return; }
+      wakeLockEnabled = !wakeLockEnabled;
+      if (wakeLockEnabled) { await acquireWakeLock(); wakeBtn.classList.add('text-amber-300', 'border-amber-400/40', 'bg-amber-400/15'); showToast('Screen Wake Lock on'); }
+      else { if (wakeSentinel) { try { await wakeSentinel.release(); } catch (e) {} wakeSentinel = null; } wakeBtn.classList.remove('text-amber-300', 'border-amber-400/40', 'bg-amber-400/15'); showToast('Screen Wake Lock off'); }
+    });
+    document.addEventListener('visibilitychange', () => { if (wakeLockEnabled && document.visibilityState === 'visible' && !wakeSentinel) acquireWakeLock(); });
+
+    // --- Manifest Sync from Cloudflare R2 ---
+    async function loadStationsFromManifest(showNotice = false, initialUrlParams = null) {
+      renderGallery(true);
+      const urls = [];
+      try {
+        const cfg = JSON.parse(localStorage.getItem('aurafm_admin_r2_cfg_v2') || '{}');
+        if (cfg.publicUrl) {
+          const base = cfg.publicUrl.replace(/\/+$/, '');
+          urls.push(`${base}/${cfg.manifestKey || 'stations.json'}`);
+        }
+      } catch (e) {}
+      if (!urls.includes(R2_MANIFEST_URL)) urls.push(R2_MANIFEST_URL);
+
+      for (const u of urls) {
+        try {
+          const res = await fetch(`${u}?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            const list = Array.isArray(data) ? data : data.stations;
+            if (Array.isArray(list) && list.length > 0) {
+              stations = list;
+              document.getElementById('r2-sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+              document.getElementById('r2-sync-label').textContent = 'R2 Live';
+              applyInitialSelection(initialUrlParams);
+              if (showNotice) showToast(`Synced ${list.length} artists from R2`);
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+      document.getElementById('r2-sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+      document.getElementById('r2-sync-label').textContent = 'Fallback';
+      renderGallery(false);
+      if (showNotice) showToast('Using built-in station roster');
+    }
+
+    function applyInitialSelection(params) {
+      if (userInteractedWithStation) return;
+      const saved = loadSavedState();
+      let idx = 0, seek = null;
+      const qStation = params && (params.get('station') || params.get('s') || params.get('song'));
+      if (qStation) {
+        const qSlug = slugifyStation(qStation);
+        const found = stations.findIndex(s =>
+          (s.id && s.id.toLowerCase() === qStation.toLowerCase()) ||
+          slugifyStation(s.name) === qSlug ||
+          s.freq === qStation
+        );
+        if (found >= 0) idx = found;
+        const qTime = parseInt(params.get('t') || params.get('time'), 10);
+        if (!isNaN(qTime) && qTime >= 0) {
+          seek = qTime;
+          hasExplicitUrlSeek = true;
+        }
+      } else if (saved.stationId) {
+        const found = stations.findIndex(s => s.id === saved.stationId);
+        if (found >= 0) idx = found;
+      } else {
+        // Time-of-day atmosphere: surface calm/late-night mixes after 10pm
+        const hr = new Date().getHours();
+        if (hr >= 22 || hr < 5) {
+          const nightIdx = stations.findIndex(s => Array.isArray(s.moods) && s.moods.some(m => /night|acoustic|rain/i.test(m)));
+          if (nightIdx >= 0) idx = nightIdx;
+        }
+      }
+      selectStation(idx, false, seek);
+    }
+
+    // --- Event Wiring ---
+    document.getElementById('btn-toggle-gallery').addEventListener('click', toggleGallery);
+    document.getElementById('btn-close-gallery-mobile').addEventListener('click', closeMobileGallery);
+    document.getElementById('gallery-backdrop').addEventListener('click', closeMobileGallery);
+    document.getElementById('gallery-search').addEventListener('input', () => renderGallery(false));
+    document.getElementById('btn-spin-random').addEventListener('click', () => {
+      if (stations.length === 0) return;
+      const randIdx = stations.length > 1
+        ? (currentStationIndex + 1 + Math.floor(Math.random() * (stations.length - 1))) % stations.length
+        : 0;
+      const st = stations[randIdx];
+      const randOffset = Math.floor(Math.random() * ((st.defaultDuration || 7200) * 0.6));
+      selectStation(randIdx, true, randOffset);
+      showToast(`Surprise Spin: ${st.name}`);
+    });
+
+    document.getElementById('btn-toggle-eq').addEventListener('click', () => toggleEQRack());
+    document.getElementById('btn-close-eq').addEventListener('click', () => toggleEQRack(false));
+    document.getElementById('btn-zen-mode').addEventListener('click', () => toggleZenMode(true));
+    document.getElementById('btn-exit-zen').addEventListener('click', () => toggleZenMode(false));
+
+    document.getElementById('btn-refresh-stations').addEventListener('click', () => loadStationsFromManifest(true));
+    document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
+    document.getElementById('btn-next-station').addEventListener('click', () => { userInteractedWithStation = true; selectStation((currentStationIndex + 1) % stations.length, true); });
+    document.getElementById('btn-rewind-15').addEventListener('click', () => seekRelative(-15));
+    document.getElementById('btn-forward-15').addEventListener('click', () => seekRelative(15));
+
+    function copyTextFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+      return legacyCopy(text);
+    }
+    function legacyCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return Promise.resolve();
+    }
+
+    const volSlider = document.getElementById('volume-slider');
+    function updateVolumeUI() {
+      volSlider.value = String(masterVolume);
+      document.getElementById('volume-pct').textContent = `${isMuted ? 0 : Math.round(masterVolume * 100)}%`;
+      document.getElementById('volume-icon').setAttribute('data-lucide', isMuted || masterVolume === 0 ? 'volume-x' : 'volume-2');
+      applyVolumeToDeck(activeAudio, masterVolume);
+      updateVinylTextureGain();
+      if (window.lucide) lucide.createIcons();
+    }
+    volSlider.addEventListener('input', () => {
+      masterVolume = parseFloat(volSlider.value);
+      isMuted = masterVolume === 0;
+      updateVolumeUI(); persistState();
+    });
+    document.getElementById('btn-mute').addEventListener('click', () => { isMuted = !isMuted; updateVolumeUI(); });
+
+    // --- Keyboard Shortcuts ---
+    document.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement && document.activeElement.tagName)) return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlayPause(); }
+      else if (e.code === 'ArrowLeft') { e.preventDefault(); seekRelative(-15); }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); seekRelative(15); }
+      else if (e.code === 'ArrowUp') { e.preventDefault(); masterVolume = Math.min(1, +(masterVolume + 0.05).toFixed(2)); isMuted = false; updateVolumeUI(); persistState(); }
+      else if (e.code === 'ArrowDown') { e.preventDefault(); masterVolume = Math.max(0, +(masterVolume - 0.05).toFixed(2)); isMuted = masterVolume === 0; updateVolumeUI(); persistState(); }
+      else if (e.key === 'n' || e.key === 'N') { selectStation((currentStationIndex + 1) % stations.length, isPlaying); }
+      else if (e.key === 'p' || e.key === 'P') { selectStation((currentStationIndex - 1 + stations.length) % stations.length, isPlaying); }
+      else if (e.key === 'm' || e.key === 'M') { isMuted = !isMuted; updateVolumeUI(); }
+      else if (e.key === 'e' || e.key === 'E') { toggleEQRack(); }
+      else if (e.key === 'c' || e.key === 'C') { toggleChatRack(); }
+      else if (e.key === 'g' || e.key === 'G') { toggleGallery(); }
+      else if (e.key === 'z' || e.key === 'Z') { toggleZenMode(); }
+      else if (e.key === 'Escape' && zenMode) { toggleZenMode(false); }
+    });
+
+    // --- Global Temporary Live Chat ---
+    const CHAT_USER_KEY = 'aurafm_chat_user_v1';
+    const CHAT_CACHE_KEY = 'aurafm_chat_cache_v1';
+    let chatUsername = '';
+    let chatMessages = [];
+    let chatLatestId = 0;
+
+    function loadChatState() {
+      try {
+        chatUsername = localStorage.getItem(CHAT_USER_KEY) || '';
+        const cached = JSON.parse(localStorage.getItem(CHAT_CACHE_KEY) || '[]');
+        if (Array.isArray(cached)) chatMessages = cached.slice(-50);
+      } catch (e) {}
+      updateChatUserUI();
+      renderChatMessages();
+    }
+
+    function saveChatCache() {
+      try { localStorage.setItem(CHAT_CACHE_KEY, JSON.stringify(chatMessages.slice(-50))); } catch (e) {}
+    }
+
+    function updateChatUserUI() {
+      const gate = document.getElementById('chat-name-gate');
+      const comp = document.getElementById('chat-composer');
+      const renameBtn = document.getElementById('btn-rename-chat');
+      const statusEl = document.getElementById('chat-conn-status');
+      if (chatUsername) {
+        gate.classList.add('hidden');
+        comp.classList.remove('hidden');
+        renameBtn.classList.remove('hidden');
+        document.getElementById('chat-active-user').textContent = '@' + chatUsername;
+      } else {
+        gate.classList.remove('hidden');
+        comp.classList.add('hidden');
+        renameBtn.classList.add('hidden');
+      }
+      statusEl.textContent = BACKEND_API_URL
+        ? 'Connected to live global room'
+        : 'Local preview • Connect Vercel URL for global chat';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function userHueColor(name) {
+      let h = 0;
+      for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+      return `hsl(${h}, 72%, 68%)`;
+    }
+
+    function formatMsgTime(epochSec) {
+      try {
+        return new Date((epochSec || Math.floor(Date.now() / 1000)) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch (e) { return ''; }
+    }
+
+    function scrollChatToBottom() {
+      const box = document.getElementById('chat-messages');
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById('chat-messages');
+      if (!box) return;
+      if (chatMessages.length === 0) {
+        box.innerHTML = `<p class="text-xs text-zinc-500 text-center py-12">Say hello to everyone listening right now.</p>`;
+        return;
+      }
+      box.innerHTML = chatMessages.map(m => {
+        const isMe = chatUsername && m.username.toLowerCase() === chatUsername.toLowerCase();
+        const color = userHueColor(m.username);
+        const freqTag = m.station_freq ? `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-400">${escapeHtml(m.station_freq)} FM</span>` : '';
+        const reacts = m.reactions || { '🔥': 0, '❤️': 0, '🎵': 0 };
+        const reactBtns = ['🔥', '❤️', '🎵'].map(em => {
+          const cnt = reacts[em] || 0;
+          return `<button onclick="reactChatMessage(${m.id}, '${em}')" class="px-1.5 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.12] border border-white/[0.06] text-[10px] text-zinc-300 transition">${em}${cnt > 0 ? ' ' + cnt : ''}</button>`;
+        }).join('');
+        return `
+          <div class="p-3 rounded-2xl border ${isMe ? 'bg-white/[0.07] border-white/[0.14]' : 'bg-black/35 border-white/[0.06]'} space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-semibold truncate" style="color:${color}">${escapeHtml(m.username)}</span>
+                ${freqTag}
+              </div>
+              <span class="text-[10px] font-mono text-zinc-500 shrink-0">${formatMsgTime(m.created_at)}</span>
+            </div>
+            <p class="text-xs text-zinc-100 leading-relaxed break-words">${escapeHtml(m.message)}</p>
+            <div class="flex items-center gap-1 pt-0.5">${reactBtns}</div>
+          </div>`;
+      }).join('');
+    }
+
+    async function fetchChatMessages() {
+      if (!BACKEND_API_URL) return;
+      const base = BACKEND_API_URL.replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${base}/api/chat/messages?since_id=${chatLatestId}&limit=50`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+          const existingIds = new Set(chatMessages.map(x => x.id));
+          let added = false;
+          data.messages.forEach(m => {
+            if (!existingIds.has(m.id)) {
+              chatMessages.push(m);
+              added = true;
+            }
+          });
+          if (chatMessages.length > 80) chatMessages = chatMessages.slice(-80);
+          if (typeof data.latest_id === 'number') chatLatestId = Math.max(chatLatestId, data.latest_id);
+          if (added) {
+            saveChatCache();
+            renderChatMessages();
+            if (chatOpen) scrollChatToBottom();
+            else document.getElementById('chat-unread-dot').classList.remove('hidden');
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function reactChatMessage(msgId, emoji) {
+      const target = chatMessages.find(m => m.id === msgId);
+      if (target) {
+        if (!target.reactions) target.reactions = { '🔥': 0, '❤️': 0, '🎵': 0 };
+        target.reactions[emoji] = (target.reactions[emoji] || 0) + 1;
+        renderChatMessages();
+      }
+      if (!BACKEND_API_URL) return;
+      const base = BACKEND_API_URL.replace(/\/+$/, '');
+      try {
+        await fetch(`${base}/api/chat/react`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message_id: msgId, emoji })
+        });
+      } catch (e) {}
+    }
+
+    document.getElementById('chat-name-gate').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (document.getElementById('chat-username-input').value || '').trim();
+      if (val.length < 2) { showToast('Enter at least 2 characters'); return; }
+      chatUsername = val.slice(0, 24);
+      try { localStorage.setItem(CHAT_USER_KEY, chatUsername); } catch (err) {}
+      updateChatUserUI();
+      renderChatMessages();
+      document.getElementById('chat-msg-input').focus();
+    });
+
+    document.getElementById('btn-rename-chat').addEventListener('click', () => {
+      document.getElementById('chat-username-input').value = chatUsername;
+      chatUsername = '';
+      updateChatUserUI();
+      document.getElementById('chat-username-input').focus();
+    });
+
+    document.getElementById('chat-composer').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chat-msg-input');
+      const text = (input.value || '').trim();
+      if (!text || !chatUsername) return;
+      input.value = '';
+      const st = stations[currentStationIndex] || DEFAULT_STATIONS[0];
+
+      if (!BACKEND_API_URL) {
+        const localMsg = {
+          id: Date.now(),
+          username: chatUsername,
+          message: text,
+          station_name: st.name,
+          station_freq: st.freq || '98.4',
+          created_at: Math.floor(Date.now() / 1000),
+          reactions: { '🔥': 0, '❤️': 0, '🎵': 0 }
+        };
+        chatMessages.push(localMsg);
+        saveChatCache();
+        renderChatMessages();
+        scrollChatToBottom();
+        return;
+      }
+
+      const base = BACKEND_API_URL.replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${base}/api/chat/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: chatUsername,
+            message: text,
+            client_id: getPresenceClientId(),
+            station_name: st.name,
+            station_freq: st.freq || '98.4'
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.message && !chatMessages.some(m => m.id === data.message.id)) {
+            chatMessages.push(data.message);
+            chatLatestId = Math.max(chatLatestId, data.message.id);
+            saveChatCache();
+            renderChatMessages();
+            scrollChatToBottom();
+          }
+        } else if (res.status === 429) {
+          showToast('Wait a moment before sending again');
+        }
+      } catch (err) {
+        showToast('Could not reach chat server');
+      }
+    });
+
+    document.getElementById('btn-toggle-chat').addEventListener('click', () => toggleChatRack());
+    document.getElementById('btn-close-chat').addEventListener('click', () => toggleChatRack(false));
+    setInterval(() => { if (BACKEND_API_URL && (chatOpen || chatUsername)) fetchChatMessages(); }, 3000);
+
+    // --- Init ---
+    const initialParams = new URLSearchParams(window.location.search);
+    loadSavedState();
+    loadDSPState();
+    loadChatState();
+    loadMoments();
+    updateVolumeUI();
+    renderEQUI();
+    setupMediaSessionHandlers();
+    applyInitialSelection(initialParams);
+    loadStationsFromManifest(false, initialParams);
+    setInterval(updateAtmosphereAndPresence, 20000);
+    if (window.lucide) lucide.createIcons();
+  </script>
+
+  <script>
+    // Native Android Bridge (no-op on standard web browsers)
+    (function () {
+      const bridge = window.AuraAndroid;
+      if (!bridge) return;
+
+      const origUpdatePlayUI = window.updatePlayButtonUI;
+      if (typeof origUpdatePlayUI === 'function') {
+        window.updatePlayButtonUI = function () {
+          origUpdatePlayUI.apply(this, arguments);
+          try {
+            const st = (typeof stations !== 'undefined' && stations[currentStationIndex]) ? stations[currentStationIndex] : null;
+            if (st) {
+              bridge.updatePlaybackState(
+                !!isPlaying,
+                st.name || 'AURA FM',
+                (st.freq || '98.4') + ' FM',
+                st.subtitle || 'Artist Radio',
+                st.imageUrl || ''
+              );
+            }
+          } catch (e) {}
+        };
+      }
+
+      const shareLinkBtn = document.getElementById('btn-share-link');
+      if (shareLinkBtn) {
+        shareLinkBtn.addEventListener('click', async function (ev) {
+          if (!bridge.shareImageBase64 && !bridge.shareLink) return;
+          ev.stopImmediatePropagation();
+          const st = stations[currentStationIndex];
+          const shareUrl = getDeepShareUrl();
+          const shareText = `Listen to ${st.name} (${st.freq || '98.4'} FM) on AURA`;
+          document.getElementById('share-modal').classList.add('hidden');
+          try {
+            const blob = cachedShareBlob || await buildShareScreenshotBlob(st, false);
+            if (blob && bridge.shareImageBase64) {
+              const reader = new FileReader();
+              reader.onloadend = function () {
+                const b64 = String(reader.result || '').split(',')[1] || '';
+                bridge.shareImageBase64(b64, `${st.id || 'aura'}-share.png`, `${st.name} • AURA FM`, shareText, shareUrl);
+              };
+              reader.readAsDataURL(blob);
+              return;
+            }
+          } catch (e) {}
+          bridge.shareLink(`${st.name} • AURA FM`, shareText, shareUrl);
+        }, true);
+      }
+
+      const storyBtn = document.getElementById('btn-share-story-card');
+      if (storyBtn) {
+        storyBtn.addEventListener('click', async function (ev) {
+          if (!bridge.shareImageBase64) return;
+          ev.stopImmediatePropagation();
+          const st = stations[currentStationIndex];
+          const shareUrl = getDeepShareUrl();
+          document.getElementById('share-modal').classList.add('hidden');
+          try {
+            const blob = await buildShareScreenshotBlob(st, true);
+            if (blob) {
+              const reader = new FileReader();
+              reader.onloadend = function () {
+                const b64 = String(reader.result || '').split(',')[1] || '';
+                bridge.shareImageBase64(b64, `${st.id || 'aura'}-story.png`, `${st.name} on AURA`, `Listen to ${st.name} on AURA FM`, shareUrl);
+              };
+              reader.readAsDataURL(blob);
+              return;
+            }
+          } catch (e) {}
+          showToast('Could not generate card');
+        }, true);
+      }
+
+      window.__auraNativePlayPause = function () { if (typeof togglePlayPause === 'function') togglePlayPause(); };
+      window.__auraNativeNext = function () {
+        if (typeof selectStation === 'function' && typeof stations !== 'undefined') {
+          userInteractedWithStation = true;
+          selectStation((currentStationIndex + 1) % stations.length, true);
+        }
+      };
+      window.__auraNativePrev = function () {
+        if (typeof selectStation === 'function' && typeof stations !== 'undefined') {
+          userInteractedWithStation = true;
+          selectStation((currentStationIndex - 1 + stations.length) % stations.length, true);
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
